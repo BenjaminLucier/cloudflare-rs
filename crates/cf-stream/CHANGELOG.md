@@ -6,6 +6,16 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.3](https://github.com/BenjaminLucier/cloudflare-rs/compare/cf-stream-v0.1.2...cf-stream-v0.1.3) - 2026-12-20
+
+### Fixed
+
+- update repository metadata for cloudflare-rs ([#37](https://github.com/BenjaminLucier/cloudflare-rs/pull/37))
+
+### Other
+
+- apply the logos code standards ([#30](https://github.com/BenjaminLucier/cloudflare-rs/pull/30))
+
 ## [0.1.2](https://github.com/BenjaminLucier/cloudflare-rs/compare/cf-stream-v0.1.1...cf-stream-v0.1.2) - 2026-10-26
 
 ### Fixed
