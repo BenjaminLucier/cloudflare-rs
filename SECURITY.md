@@ -7,7 +7,7 @@ Only the latest minor release of each crate receives security fixes.
 ## Reporting a vulnerability
 
 Please report vulnerabilities privately through GitHub:
-[Report a vulnerability](https://github.com/BenjaminLucier/cf-rs/security/advisories/new).
+[Report a vulnerability](https://github.com/BenjaminLucier/cloudflare-rs/security/advisories/new).
 If you can't use GitHub, email benjaminlucier@gmail.com instead. Please don't
 open a public issue or PR for a suspected vulnerability.
 

@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in a cf-rs crate doesn't work as documented
+description: Something in a cloudflare-rs crate doesn't work as documented
 labels: [bug]
 body:
   - type: dropdown
