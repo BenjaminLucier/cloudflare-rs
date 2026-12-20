@@ -3,7 +3,7 @@
 [![crates.io](https://img.shields.io/crates/v/cf-stream.svg)](https://crates.io/crates/cf-stream)
 [![docs.rs](https://img.shields.io/docsrs/cf-stream)](https://docs.rs/cf-stream)
 ![MSRV](https://img.shields.io/badge/MSRV-1.87-blue)
-[![CI](https://github.com/BenjaminLucier/cf-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/BenjaminLucier/cf-rs/actions/workflows/ci.yml)
+[![CI](https://github.com/BenjaminLucier/cloudflare-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/BenjaminLucier/cloudflare-rs/actions/workflows/ci.yml)
 [![License](https://img.shields.io/crates/l/cf-stream.svg)](#license)
 
 Unofficial async Rust client for the [Cloudflare Stream](https://developers.cloudflare.com/stream/) API.

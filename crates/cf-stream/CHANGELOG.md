@@ -6,21 +6,21 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [0.1.2](https://github.com/BenjaminLucier/cf-rs/compare/cf-stream-v0.1.1...cf-stream-v0.1.2) - 2026-10-26
+## [0.1.2](https://github.com/BenjaminLucier/cloudflare-rs/compare/cf-stream-v0.1.1...cf-stream-v0.1.2) - 2026-10-26
 
 ### Fixed
 
-- raise MSRV to 1.87 and update ctutils (RUSTSEC-2026-0385) ([#18](https://github.com/BenjaminLucier/cf-rs/pull/18))
+- raise MSRV to 1.87 and update ctutils (RUSTSEC-2026-0385) ([#18](https://github.com/BenjaminLucier/cloudflare-rs/pull/18))
 
-## [0.1.1](https://github.com/BenjaminLucier/cf-rs/compare/cf-stream-v0.1.0...cf-stream-v0.1.1) - 2026-10-21
+## [0.1.1](https://github.com/BenjaminLucier/cloudflare-rs/compare/cf-stream-v0.1.0...cf-stream-v0.1.1) - 2026-10-21
 
 ### Fixed
 
-- *(cf-stream)* page oldest-first video lists past the inclusive `after` ([#12](https://github.com/BenjaminLucier/cf-rs/pull/12))
+- *(cf-stream)* page oldest-first video lists past the inclusive `after` ([#12](https://github.com/BenjaminLucier/cloudflare-rs/pull/12))
 
 ### Other
 
-- say what gap the crates fill ([#11](https://github.com/BenjaminLucier/cf-rs/pull/11))
+- say what gap the crates fill ([#11](https://github.com/BenjaminLucier/cloudflare-rs/pull/11))
 
 ## [0.1.0] - 2026-10-21
 
@@ -64,5 +64,5 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Features: `rustls-tls` (default), `native-tls`, `signing` (default),
   `webhooks` (default), `tracing`.
 
-[Unreleased]: https://github.com/BenjaminLucier/cf-rs/compare/cf-stream-v0.1.0...HEAD
-[0.1.0]: https://github.com/BenjaminLucier/cf-rs/releases/tag/cf-stream-v0.1.0
+[Unreleased]: https://github.com/BenjaminLucier/cloudflare-rs/compare/cf-stream-v0.1.0...HEAD
+[0.1.0]: https://github.com/BenjaminLucier/cloudflare-rs/releases/tag/cf-stream-v0.1.0
