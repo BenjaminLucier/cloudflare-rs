@@ -67,8 +67,8 @@ impl Transport {
         envelope::parse(status, &headers, &body)
     }
 
-    /// Like [`json`](Self::json), for a `result` that holds secrets: a decode error doesn't show the
-    /// response.
+    /// Like [`json`](Self::json), for a `result` that holds secrets: a decode error doesn't show
+    /// the response.
     pub(crate) async fn secret_json<T: DeserializeOwned>(&self, request: ApiRequest) -> Result<T> {
         self.json(request).await.map_err(Error::redact)
     }
