@@ -117,8 +117,9 @@ impl Delivery {
 
     /// The URL of `image_id` resized on the fly with [flexible
     /// variant](https://developers.cloudflare.com/images/optimization/hosted-images/enable-flexible-variants/)
-    /// options. Flexible variants must be enabled for the account. Cloudflare doesn't support them
-    /// for images that require signed URLs.
+    /// options. Flexible variants must be enabled for the account, for example with
+    /// [`Client::update_config`](crate::Client::update_config). Cloudflare doesn't support them for
+    /// images that require signed URLs.
     ///
     /// ```
     /// use cf_images::{AccountHash, Delivery, Fit, FlexibleVariant};

@@ -24,8 +24,9 @@ const USER_AGENT: &str = concat!("cf-images/", env!("CARGO_PKG_VERSION"));
 ///
 /// `Client` is cheap to clone (it is an `Arc` inside) and can be shared across tasks. Endpoints are
 /// grouped by resource: [`images`](Self::images), [`variants`](Self::variants),
-/// [`signing_keys`](Self::signing_keys), [`direct_uploads`](Self::direct_uploads) and
-/// [`stats`](Self::stats).
+/// [`signing_keys`](Self::signing_keys) and [`direct_uploads`](Self::direct_uploads). Account-wide
+/// calls are on the client itself: [`config`](Self::config),
+/// [`update_config`](Self::update_config) and [`stats`](Self::stats).
 ///
 /// ```no_run
 /// # async fn run() -> cf_images::Result<()> {

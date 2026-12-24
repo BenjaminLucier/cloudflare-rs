@@ -16,8 +16,8 @@ and signed URL helpers.
 
 - Upload (bytes, streams, or URL), get, update, delete, list (v2 with metadata
   filters, plus a paginating `Stream`), download the original, variants,
-  signing keys, usage stats and direct creator uploads. Not covered: account
-  configuration, batch tokens and Sourcing Kit migrations.
+  signing keys, account settings, usage stats and direct creator uploads. Not
+  covered: batch tokens and Sourcing Kit migrations.
 - Offline helpers: `imagedelivery.net` and custom-domain delivery URLs,
   flexible variants, and signed URLs for private images.
 - The API token never appears in `Debug` output; responses tolerate new
