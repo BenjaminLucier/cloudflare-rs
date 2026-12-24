@@ -28,7 +28,7 @@ adds signed playback tokens and webhook verification.
 
 ```toml
 [dependencies]
-cf-stream = "0.1"
+cf-stream = "0.2"
 ```
 
 ```rust no_run
