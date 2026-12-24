@@ -718,7 +718,10 @@ impl<'a> LiveInputs<'a> {
         // API quirk (observed 2026-10-21): this endpoint isn't in the API reference. Unknown IDs
         // get a plain-text `404 not found`, which `public_json` turns into an `Error::Api` with
         // status 404; the response also has undocumented `status`, `chunked` and `unstable` fields.
-        self.client.inner.public_json(delivery.lifecycle(id)).await
+        self.client
+            .inner
+            .public_json(delivery.lifecycle(id), "/{id}/lifecycle")
+            .await
     }
 }
 

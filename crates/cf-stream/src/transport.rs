@@ -109,11 +109,22 @@ impl Transport {
     }
 
     /// Fetches JSON (not an envelope) from a URL outside the API, such as the delivery domain,
-    /// **without** the API token.
-    pub(crate) async fn public_json<T: DeserializeOwned>(&self, url: Url) -> Result<T> {
+    /// **without** the API token. The URL may hold a playback token, so errors leave it out and the
+    /// span records `path_template` instead.
+    pub(crate) async fn public_json<T: DeserializeOwned>(
+        &self,
+        url: Url,
+        path_template: &str,
+    ) -> Result<T> {
         let method = reqwest::Method::GET;
-        let builder = self.http.request(method.clone(), url.clone());
-        let (status, headers, body) = self.execute(builder, &method, &url).await?;
+        let builder = self.http.request(method.clone(), url);
+        let (status, headers, body) = self
+            .execute(builder, &method, path_template)
+            .await
+            .map_err(|err| match err {
+                Error::Http(err) => Error::Http(err.without_url()),
+                other => other,
+            })?;
         if !status.is_success() {
             return Err(envelope::api_error(status, &headers, &body));
         }
@@ -140,7 +151,7 @@ impl Transport {
             Body::Json(value) => builder.json(&value),
             Body::Multipart(form) => builder.multipart(form),
         };
-        self.execute(builder, &request.method, &url).await
+        self.execute(builder, &request.method, url.path()).await
     }
 
     /// Sends a prepared request, reads the whole response, and traces it.
@@ -149,13 +160,13 @@ impl Transport {
         &self,
         builder: reqwest::RequestBuilder,
         method: &reqwest::Method,
-        url: &Url,
+        path: &str,
     ) -> Result<(reqwest::StatusCode, HeaderMap, Bytes)> {
         #[cfg(feature = "tracing")]
         let span = tracing::debug_span!(
             "cf_stream.request",
             http.method = %method,
-            url.path = %url.path(),
+            url.path = %path,
             http.status = tracing::field::Empty,
         );
 
@@ -205,5 +216,69 @@ impl Transport {
             url.query_pairs_mut().extend_pairs(&request.query);
         }
         Ok(url)
+    }
+}
+
+#[cfg(all(test, feature = "tracing"))]
+mod tests {
+    use std::fmt::Write as _;
+    use std::sync::{Arc, Mutex};
+
+    use tracing::field::{Field, Visit};
+    use tracing::{Event, Metadata, Subscriber, span};
+
+    use crate::{Client, Delivery};
+
+    /// Collects the fields of every span and event as text.
+    #[derive(Clone, Default)]
+    struct Fields(Arc<Mutex<String>>);
+
+    impl Visit for Fields {
+        fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+            writeln!(self.0.lock().unwrap(), "{field}={value:?}").unwrap();
+        }
+    }
+
+    impl Subscriber for Fields {
+        fn enabled(&self, _: &Metadata<'_>) -> bool {
+            true
+        }
+        fn new_span(&self, span: &span::Attributes<'_>) -> span::Id {
+            span.record(&mut self.clone());
+            span::Id::from_u64(1)
+        }
+        fn record(&self, _: &span::Id, values: &span::Record<'_>) {
+            values.record(&mut self.clone());
+        }
+        fn event(&self, event: &Event<'_>) {
+            event.record(&mut self.clone());
+        }
+        fn record_follows_from(&self, _: &span::Id, _: &span::Id) {}
+        fn enter(&self, _: &span::Id) {}
+        fn exit(&self, _: &span::Id) {}
+    }
+
+    #[tokio::test]
+    async fn lifecycle_spans_hide_the_token() {
+        let fields = Fields::default();
+        let _guard = tracing::subscriber::set_default(fields.clone());
+        let client = Client::builder("acc", "tok")
+            .base_url("http://127.0.0.1:9")
+            .build()
+            .unwrap();
+        let delivery = Delivery::with_base("http://127.0.0.1:9".parse().unwrap()).unwrap();
+        let _ = client
+            .live_inputs()
+            .lifecycle(&delivery, "header.claims.signature")
+            .await;
+        let _ = client.videos().get(&"uid".into()).await;
+
+        let fields = fields.0.lock().unwrap();
+        assert!(
+            fields.contains("url.path=/accounts/acc/stream/uid"),
+            "{fields}"
+        );
+        assert!(fields.contains("url.path=/{id}/lifecycle"), "{fields}");
+        assert!(!fields.contains("header.claims.signature"), "{fields}");
     }
 }

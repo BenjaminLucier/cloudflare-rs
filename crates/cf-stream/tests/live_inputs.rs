@@ -339,3 +339,19 @@ mod lifecycle {
         assert_eq!(cdn.received_requests().await.unwrap().len(), 1);
     }
 }
+
+#[tokio::test]
+async fn lifecycle_errors_hide_the_token() {
+    let client = cf_stream::Client::new("acc", "tok").unwrap();
+    // Port 9 (discard) on localhost is almost certainly closed.
+    let delivery = cf_stream::Delivery::with_base("http://127.0.0.1:9".parse().unwrap()).unwrap();
+    let err = client
+        .live_inputs()
+        .lifecycle(&delivery, "header.claims.signature")
+        .await
+        .unwrap_err();
+    assert!(matches!(err, cf_stream::Error::Http(_)), "{err:?}");
+    let source = std::error::Error::source(&err).unwrap();
+    let text = format!("{err} {err:?} {source}");
+    assert!(!text.contains("header.claims.signature"), "{text}");
+}
