@@ -5,7 +5,8 @@ mod common;
 use std::time::{Duration, UNIX_EPOCH};
 
 use cf_stream::{
-    AccessAction, AccessRule, Error, UpdateVideo, UploadSource, Video, VideoKind, VideoState,
+    AccessAction, AccessRule, EncodingMode, Error, PreviewStatus, UpdatePublicDetails, UpdateVideo,
+    UploadSource, Video, VideoKind, VideoState,
 };
 use common::*;
 use futures_util::TryStreamExt;
@@ -36,6 +37,49 @@ async fn get_video_parses_fixture() {
     assert_eq!(status.percent_complete(), Some(39.0));
     assert_eq!(status.error_reason(), None);
     assert_eq!(video.meta, Some(json!({"name": "video12345.mp4"})));
+    assert_eq!(video.encoding_mode, Some(EncodingMode::PreviewFirst));
+    assert_eq!(
+        video.preview_status,
+        Some(PreviewStatus::NotEligibleVideoCodec)
+    );
+    assert_eq!(video.customer_code.unwrap(), "m033z5x00ks6nunl");
+}
+
+#[test]
+fn unknown_encoding_values_still_deserialize() {
+    let video: Video = serde_json::from_value(json!({
+        "encodingMode": "somethingNew",
+        "previewStatus": "not-eligible-something-new",
+    }))
+    .unwrap();
+    assert_eq!(video.encoding_mode, Some(EncodingMode::Unknown));
+    assert_eq!(video.preview_status, Some(PreviewStatus::Unknown));
+
+    let video: Video =
+        serde_json::from_value(json!({"encodingMode": "default", "previewStatus": null})).unwrap();
+    assert_eq!(video.encoding_mode, Some(EncodingMode::Default));
+    assert_eq!(video.preview_status, None);
+}
+
+#[tokio::test]
+async fn unknown_encoding_mode_is_not_sent() {
+    let (server, client) = setup().await;
+    let copy = client
+        .videos()
+        .copy("https://example.com/a.mp4".parse().unwrap())
+        .encoding_mode(EncodingMode::Unknown)
+        .send()
+        .await;
+    let upload = client
+        .videos()
+        .upload(UploadSource::bytes(b"fake-mp4".to_vec(), "a.mp4"))
+        .encoding_mode(EncodingMode::Unknown)
+        .send()
+        .await;
+    for result in [copy, upload] {
+        assert!(matches!(result, Err(Error::InvalidInput(_))), "{result:?}");
+    }
+    assert_no_requests(&server).await;
 }
 
 #[tokio::test]
@@ -82,7 +126,13 @@ async fn update_sends_only_set_fields() {
                 .thumbnail_timestamp_pct(0.5)
                 .max_duration_seconds(60)
                 .upload_expiry(UNIX_EPOCH + Duration::from_secs(1_700_000_000))
-                .clear_scheduled_deletion(),
+                .clear_scheduled_deletion()
+                .public_details(
+                    UpdatePublicDetails::new()
+                        .title("Keynote")
+                        .share_link("https://example.com/keynote")
+                        .clear_logo(),
+                ),
         )
         .await
         .unwrap();
@@ -97,6 +147,11 @@ async fn update_sends_only_set_fields() {
             "maxDurationSeconds": 60,
             "uploadExpiry": "2023-11-14T22:13:20Z",
             "scheduledDeletion": null,
+            "publicDetails": {
+                "title": "Keynote",
+                "share_link": "https://example.com/keynote",
+                "logo": null,
+            },
         })
     );
 }
@@ -525,13 +580,15 @@ async fn basic_upload_is_multipart() {
         .upload(
             UploadSource::bytes(b"fake-mp4".to_vec(), "intro.mp4").with_content_type("video/mp4"),
         )
+        .encoding_mode(EncodingMode::PreviewFirst)
         .send()
         .await
         .unwrap();
     assert_eq!(video.uid.unwrap(), UID);
     let req = only_request(&server).await;
     let fields = multipart_fields(&req);
-    assert_eq!(fields.len(), 1);
+    assert_eq!(fields.len(), 2);
+    assert_eq!(field(&fields, "encodingMode").data, b"previewFirst");
     let file = field(&fields, "file");
     assert_eq!(file.filename.as_deref(), Some("intro.mp4"));
     assert_eq!(file.content_type.as_deref(), Some("video/mp4"));
@@ -556,6 +613,7 @@ async fn copy_sends_input_and_options() {
         .require_signed_urls(true)
         .allowed_origins(["example.com"])
         .thumbnail_timestamp_pct(0.25)
+        .encoding_mode(EncodingMode::PreviewFirst)
         .scheduled_deletion(UNIX_EPOCH + Duration::from_secs(1_700_000_000))
         .watermark("wm")
         .send()
@@ -571,6 +629,7 @@ async fn copy_sends_input_and_options() {
             "requireSignedURLs": true,
             "allowedOrigins": ["example.com"],
             "thumbnailTimestampPct": 0.25,
+            "encodingMode": "previewFirst",
             "scheduledDeletion": "2023-11-14T22:13:20Z",
             "watermark": {"uid": "wm"},
         })

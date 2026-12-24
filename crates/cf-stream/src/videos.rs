@@ -18,7 +18,7 @@ use crate::client::Client;
 use crate::error::{Error, Result};
 use crate::options::{VideoOptions, video_option_setters};
 use crate::transport::ApiRequest;
-use crate::types::{LiveInputId, VideoId};
+use crate::types::{CustomerCode, LiveInputId, VideoId};
 use crate::util::{Expiry, Metadata, Patch};
 use crate::watermarks::Watermark;
 
@@ -97,6 +97,12 @@ pub struct Video {
     pub watermark: Option<Watermark>,
     /// Public details shown by the Stream player.
     pub public_details: Option<PublicDetails>,
+    /// Whether a preview is made before the standard encoding.
+    pub encoding_mode: Option<EncodingMode>,
+    /// Progress of the preview. `None` unless `encoding_mode` is [`EncodingMode::PreviewFirst`].
+    pub preview_status: Option<PreviewStatus>,
+    /// The account's customer code, for [`Delivery::new`](crate::Delivery::new).
+    pub customer_code: Option<CustomerCode>,
 }
 
 impl Video {
@@ -190,6 +196,61 @@ pub enum VideoState {
     Unknown,
 }
 
+/// Whether Stream makes a preview before it encodes the standard quality levels.
+///
+/// ```
+/// let video: cf_stream::Video =
+///     serde_json::from_str(r#"{"encodingMode": "previewFirst"}"#).unwrap();
+/// assert_eq!(video.encoding_mode, Some(cf_stream::EncodingMode::PreviewFirst));
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub enum EncodingMode {
+    /// Only the standard quality levels (the API default).
+    Default,
+    /// An original-quality preview first, then the standard quality levels.
+    /// [`Video::ready_to_stream`] becomes `true`, and the webhook is sent, once the preview is
+    /// ready. [`PreviewStatus`] says whether the video is eligible.
+    PreviewFirst,
+    /// A value this version of the crate doesn't recognize. Can't be sent.
+    #[serde(other, skip_serializing)]
+    Unknown,
+}
+
+/// Progress of the preview made with [`EncodingMode::PreviewFirst`]. A video that isn't eligible is
+/// encoded without a preview, and the status names the first requirement it didn't meet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+#[non_exhaustive]
+pub enum PreviewStatus {
+    /// Stream is making the preview.
+    Pending,
+    /// The preview can be played.
+    Ready,
+    /// Stream couldn't make the preview.
+    Error,
+    /// The container isn't MP4 or MOV.
+    NotEligibleContainer,
+    /// The video codec isn't H.264.
+    NotEligibleVideoCodec,
+    /// The audio codec isn't AAC.
+    NotEligibleAudioCodec,
+    /// The resolution is over 1920x1080 (landscape) or 1080x1920 (portrait).
+    NotEligibleResolution,
+    /// Video and audio together are over 10 Mbps.
+    NotEligibleBitrate,
+    /// Keyframes are more than 10 seconds apart.
+    NotEligibleGop,
+    /// The pixel format isn't `yuv420p`.
+    NotEligiblePixelFormat,
+    /// The edit list has empty edits.
+    NotEligibleEditList,
+    /// A value this version of the crate doesn't recognize.
+    #[serde(other, skip_serializing)]
+    Unknown,
+}
+
 /// Whether a video was uploaded or recorded from a live stream, for [`ListVideosRequest::kind`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -226,7 +287,7 @@ pub struct Playback {
     pub dash: Option<String>,
 }
 
-/// Public details shown by the Stream player.
+/// Public details shown by the Stream player. Change them with [`UpdateVideo::public_details`].
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[non_exhaustive]
 pub struct PublicDetails {
@@ -398,7 +459,8 @@ impl<'a> Videos<'a> {
     ///
     /// `POST /accounts/{account_id}/stream` (multipart/form-data)
     ///
-    /// Basic uploads don't accept settings; apply them afterwards with [`update`](Self::update).
+    /// The only setting a basic upload accepts is the [encoding
+    /// mode](UploadRequest::encoding_mode); apply others afterwards with [`update`](Self::update).
     ///
     /// ```no_run
     /// # async fn run(client: cf_stream::Client) -> cf_stream::Result<()> {
@@ -413,6 +475,7 @@ impl<'a> Videos<'a> {
         UploadRequest {
             client: self.client,
             source,
+            encoding_mode: None,
         }
     }
 
@@ -436,6 +499,7 @@ impl<'a> Videos<'a> {
         CopyRequest {
             client: self.client,
             url,
+            encoding_mode: None,
             options: VideoOptions::default(),
         }
     }
@@ -536,6 +600,7 @@ pub struct UpdateVideo {
     max_duration_seconds: Option<u32>,
     scheduled_deletion: Option<Patch<SystemTime>>,
     upload_expiry: Option<SystemTime>,
+    public_details: Option<UpdatePublicDetails>,
 }
 
 impl UpdateVideo {
@@ -656,6 +721,20 @@ impl UpdateVideo {
         self
     }
 
+    /// Changes the public details shown by the Stream player.
+    ///
+    /// ```
+    /// use cf_stream::{UpdatePublicDetails, UpdateVideo};
+    ///
+    /// let update = UpdateVideo::new()
+    ///     .public_details(UpdatePublicDetails::new().title("Launch keynote"));
+    /// ```
+    #[must_use]
+    pub fn public_details(mut self, details: UpdatePublicDetails) -> Self {
+        self.public_details = Some(details);
+        self
+    }
+
     fn into_json(self) -> Result<Value> {
         let mut body = Map::new();
         if let Some(meta) = self.meta {
@@ -694,7 +773,146 @@ impl UpdateVideo {
             let at = crate::util::rfc3339(at, "upload expiry")?;
             body.insert("uploadExpiry".into(), at.into());
         }
+        if let Some(details) = self.public_details {
+            body.insert("publicDetails".into(), details.into_json());
+        }
         Ok(body.into())
+    }
+}
+
+/// Changes to a video's [`PublicDetails`], for [`UpdateVideo::public_details`]. Only the fields set
+/// here are sent; Cloudflare doesn't document whether it keeps the others, so set every field you
+/// want to have.
+///
+/// ```
+/// let details = cf_stream::UpdatePublicDetails::new()
+///     .title("Launch keynote")
+///     .share_link("https://example.com/keynote")
+///     .clear_logo();
+/// ```
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct UpdatePublicDetails {
+    title: Option<Patch<String>>,
+    share_link: Option<Patch<String>>,
+    channel_link: Option<Patch<String>>,
+    logo: Option<Patch<String>>,
+}
+
+impl UpdatePublicDetails {
+    /// An update that changes nothing; add fields with the setters.
+    ///
+    /// ```
+    /// let details = cf_stream::UpdatePublicDetails::new();
+    /// ```
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Sets the title that appears when viewers hover over the video.
+    ///
+    /// ```
+    /// let details = cf_stream::UpdatePublicDetails::new().title("Launch keynote");
+    /// ```
+    #[must_use]
+    pub fn title(mut self, title: impl Into<String>) -> Self {
+        self.title = Some(Patch::Set(title.into()));
+        self
+    }
+
+    /// Removes the title (sends `"title": null`).
+    ///
+    /// ```
+    /// let details = cf_stream::UpdatePublicDetails::new().clear_title();
+    /// ```
+    #[must_use]
+    pub fn clear_title(mut self) -> Self {
+        self.title = Some(Patch::Clear);
+        self
+    }
+
+    /// Sets the link the player offers to copy, usually the page that embeds the video.
+    ///
+    /// ```
+    /// let details = cf_stream::UpdatePublicDetails::new().share_link("https://example.com/keynote");
+    /// ```
+    #[must_use]
+    pub fn share_link(mut self, share_link: impl Into<String>) -> Self {
+        self.share_link = Some(Patch::Set(share_link.into()));
+        self
+    }
+
+    /// Removes the share link (sends `"share_link": null`).
+    ///
+    /// ```
+    /// let details = cf_stream::UpdatePublicDetails::new().clear_share_link();
+    /// ```
+    #[must_use]
+    pub fn clear_share_link(mut self) -> Self {
+        self.share_link = Some(Patch::Clear);
+        self
+    }
+
+    /// Sets the URL that the logo links to.
+    ///
+    /// ```
+    /// let details = cf_stream::UpdatePublicDetails::new().channel_link("https://example.com");
+    /// ```
+    #[must_use]
+    pub fn channel_link(mut self, channel_link: impl Into<String>) -> Self {
+        self.channel_link = Some(Patch::Set(channel_link.into()));
+        self
+    }
+
+    /// Removes the channel link (sends `"channel_link": null`).
+    ///
+    /// ```
+    /// let details = cf_stream::UpdatePublicDetails::new().clear_channel_link();
+    /// ```
+    #[must_use]
+    pub fn clear_channel_link(mut self) -> Self {
+        self.channel_link = Some(Patch::Clear);
+        self
+    }
+
+    /// Sets the HTTPS URL of the logo image.
+    ///
+    /// ```
+    /// let details = cf_stream::UpdatePublicDetails::new().logo("https://example.com/logo.png");
+    /// ```
+    #[must_use]
+    pub fn logo(mut self, logo: impl Into<String>) -> Self {
+        self.logo = Some(Patch::Set(logo.into()));
+        self
+    }
+
+    /// Removes the logo (sends `"logo": null`).
+    ///
+    /// ```
+    /// let details = cf_stream::UpdatePublicDetails::new().clear_logo();
+    /// ```
+    #[must_use]
+    pub fn clear_logo(mut self) -> Self {
+        self.logo = Some(Patch::Clear);
+        self
+    }
+
+    fn into_json(self) -> Value {
+        let fields = [
+            ("title", self.title),
+            ("share_link", self.share_link),
+            ("channel_link", self.channel_link),
+            ("logo", self.logo),
+        ];
+        let mut details = Map::new();
+        for (name, patch) in fields {
+            match patch {
+                Some(Patch::Set(value)) => details.insert(name.into(), value.into()),
+                Some(Patch::Clear) => details.insert(name.into(), Value::Null),
+                None => continue,
+            };
+        }
+        details.into()
     }
 }
 
@@ -1319,15 +1537,37 @@ impl UploadSource {
 pub struct UploadRequest<'a> {
     client: &'a Client,
     source: UploadSource,
+    encoding_mode: Option<EncodingMode>,
 }
 
 impl UploadRequest<'_> {
+    /// Chooses the [`EncodingMode`], for example a preview before the standard encoding.
+    ///
+    /// ```no_run
+    /// # async fn run(client: cf_stream::Client) -> cf_stream::Result<()> {
+    /// use cf_stream::EncodingMode;
+    ///
+    /// let source = cf_stream::UploadSource::bytes(std::fs::read("a.mp4").expect("read"), "a.mp4");
+    /// let video = client
+    ///     .videos()
+    ///     .upload(source)
+    ///     .encoding_mode(EncodingMode::PreviewFirst)
+    ///     .send()
+    ///     .await?;
+    /// # Ok(()) }
+    /// ```
+    pub fn encoding_mode(mut self, mode: EncodingMode) -> Self {
+        self.encoding_mode = Some(mode);
+        self
+    }
+
     /// Uploads the video and returns its details. Processing continues after this returns; poll
     /// [`Videos::get`] or use a webhook to learn when it is ready.
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] if the content type is invalid; otherwise as for any API call.
+    /// [`Error::InvalidInput`] if the content type or encoding mode is invalid; otherwise as for any
+    /// API call.
     ///
     /// ```no_run
     /// # async fn run(client: cf_stream::Client) -> cf_stream::Result<()> {
@@ -1336,7 +1576,11 @@ impl UploadRequest<'_> {
     /// # Ok(()) }
     /// ```
     pub async fn send(self) -> Result<Video> {
-        let form = Form::new().part("file", self.source.into_part()?);
+        let mut form = Form::new();
+        if let Some(mode) = self.encoding_mode {
+            form = form.text("encodingMode", crate::util::wire("encoding mode", &mode)?);
+        }
+        let form = form.part("file", self.source.into_part()?);
         let request = ApiRequest::new(Method::POST, Vec::<String>::new()).multipart(form);
         self.client.inner.json(request).await
     }
@@ -1352,6 +1596,7 @@ impl UploadRequest<'_> {
 pub struct CopyRequest<'a> {
     client: &'a Client,
     url: Url,
+    encoding_mode: Option<EncodingMode>,
     options: VideoOptions,
 }
 
@@ -1361,6 +1606,7 @@ impl fmt::Debug for CopyRequest<'_> {
             .field("client", &self.client)
             // A presigned URL gives access to the file.
             .field("url", &"[REDACTED]")
+            .field("encoding_mode", &self.encoding_mode)
             .field("options", &self.options)
             .finish()
     }
@@ -1370,6 +1616,25 @@ impl CopyRequest<'_> {
     video_option_setters!(
         "client\n    .videos()\n    .copy(\"https://example.com/intro.mp4\".parse().expect(\"valid URL\"))"
     );
+    /// Chooses the [`EncodingMode`], for example a preview before the standard encoding.
+    ///
+    /// ```no_run
+    /// # async fn run(client: cf_stream::Client) -> cf_stream::Result<()> {
+    /// use cf_stream::EncodingMode;
+    ///
+    /// let url = "https://example.com/intro.mp4".parse().expect("valid URL");
+    /// let video = client
+    ///     .videos()
+    ///     .copy(url)
+    ///     .encoding_mode(EncodingMode::PreviewFirst)
+    ///     .send()
+    ///     .await?;
+    /// # Ok(()) }
+    /// ```
+    pub fn encoding_mode(mut self, mode: EncodingMode) -> Self {
+        self.encoding_mode = Some(mode);
+        self
+    }
 
     /// Starts the copy and returns the new video, initially in the
     /// [`Downloading`](VideoState::Downloading) state.
@@ -1387,6 +1652,10 @@ impl CopyRequest<'_> {
     pub async fn send(self) -> Result<Video> {
         let mut body = Map::new();
         body.insert("input".into(), self.url.as_str().into());
+        if let Some(mode) = self.encoding_mode {
+            let mode = crate::util::wire("encoding mode", &mode)?;
+            body.insert("encodingMode".into(), mode.into());
+        }
         self.options.write(&mut body)?;
         let request = ApiRequest::new(Method::POST, ["copy"]).json(body.into());
         self.client.inner.json(request).await

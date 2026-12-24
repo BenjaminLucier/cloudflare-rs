@@ -249,9 +249,10 @@ pub use types::{
     WatermarkId,
 };
 pub use videos::{
-    ClipRequest, CopyRequest, ListVideosRequest, Playback, PublicDetails, StorageUsage,
-    StorageUsageRequest, TokenRequest, UpdateVideo, UploadRequest, UploadSource, Video, VideoInput,
-    VideoKind, VideoPage, VideoState, VideoStatus, Videos,
+    ClipRequest, CopyRequest, EncodingMode, ListVideosRequest, Playback, PreviewStatus,
+    PublicDetails, StorageUsage, StorageUsageRequest, TokenRequest, UpdatePublicDetails,
+    UpdateVideo, UploadRequest, UploadSource, Video, VideoInput, VideoKind, VideoPage, VideoState,
+    VideoStatus, Videos,
 };
 pub use watermarks::{
     CreateWatermarkRequest, Watermark, WatermarkPosition, WatermarkSource, Watermarks,

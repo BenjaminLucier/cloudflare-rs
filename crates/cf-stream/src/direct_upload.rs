@@ -16,6 +16,7 @@ use crate::options::{VideoOptions, video_option_setters};
 use crate::transport::ApiRequest;
 use crate::types::{VideoId, WatermarkId};
 use crate::util::Expiry;
+use crate::videos::EncodingMode;
 use crate::watermarks::Watermark;
 
 /// Direct upload endpoints. Created by [`Client::direct_uploads`].
@@ -119,6 +120,7 @@ impl<'a> DirectUploads<'a> {
             client: self.client,
             max_duration_secs,
             expiry: None,
+            encoding_mode: None,
             options: VideoOptions::default(),
         }
     }
@@ -159,6 +161,7 @@ impl<'a> DirectUploads<'a> {
             thumbnail_timestamp_pct: None,
             watermark: None,
             scheduled_deletion: None,
+            encoding_mode: None,
         }
     }
 }
@@ -174,6 +177,7 @@ pub struct DirectUploadRequest<'a> {
     client: &'a Client,
     max_duration_secs: u32,
     expiry: Option<Expiry>,
+    encoding_mode: Option<EncodingMode>,
     options: VideoOptions,
 }
 
@@ -212,6 +216,25 @@ impl DirectUploadRequest<'_> {
         self
     }
 
+    /// Chooses the [`EncodingMode`], for example a preview before the standard encoding.
+    ///
+    /// ```no_run
+    /// # async fn run(client: cf_stream::Client) -> cf_stream::Result<()> {
+    /// use cf_stream::EncodingMode;
+    ///
+    /// let upload = client
+    ///     .direct_uploads()
+    ///     .create(600)
+    ///     .encoding_mode(EncodingMode::PreviewFirst)
+    ///     .send()
+    ///     .await?;
+    /// # Ok(()) }
+    /// ```
+    pub fn encoding_mode(mut self, mode: EncodingMode) -> Self {
+        self.encoding_mode = Some(mode);
+        self
+    }
+
     /// Creates the upload URL.
     ///
     /// # Errors
@@ -233,6 +256,10 @@ impl DirectUploadRequest<'_> {
         if let Some(at) = self.expiry {
             let at = crate::util::rfc3339(at.time()?, "expiry")?;
             body.insert("expiry".into(), at.into());
+        }
+        if let Some(mode) = self.encoding_mode {
+            let mode = crate::util::wire("encoding mode", &mode)?;
+            body.insert("encodingMode".into(), mode.into());
         }
         self.options.write(&mut body)?;
         let request = ApiRequest::new(Method::POST, ["direct_upload"]).json(body.into());
@@ -260,6 +287,7 @@ pub struct TusUploadRequest<'a> {
     thumbnail_timestamp_pct: Option<f64>,
     watermark: Option<WatermarkId>,
     scheduled_deletion: Option<SystemTime>,
+    encoding_mode: Option<EncodingMode>,
 }
 
 impl TusUploadRequest<'_> {
@@ -434,6 +462,25 @@ impl TusUploadRequest<'_> {
         self
     }
 
+    /// Chooses the [`EncodingMode`], for example a preview before the standard encoding.
+    ///
+    /// ```no_run
+    /// # async fn run(client: cf_stream::Client) -> cf_stream::Result<()> {
+    /// use cf_stream::EncodingMode;
+    ///
+    /// let upload = client
+    ///     .direct_uploads()
+    ///     .create_tus(1 << 30)
+    ///     .encoding_mode(EncodingMode::PreviewFirst)
+    ///     .send()
+    ///     .await?;
+    /// # Ok(()) }
+    /// ```
+    pub fn encoding_mode(mut self, mode: EncodingMode) -> Self {
+        self.encoding_mode = Some(mode);
+        self
+    }
+
     /// The `Upload-Metadata` header value: comma-separated `key value` pairs with base64-encoded
     /// values, and bare keys for flags.
     fn upload_metadata(&self) -> Result<Option<String>> {
@@ -469,6 +516,9 @@ impl TusUploadRequest<'_> {
                 "scheduleddeletion",
                 &crate::util::rfc3339(at, "scheduled deletion")?,
             );
+        }
+        if let Some(mode) = self.encoding_mode {
+            push("encodingmode", &crate::util::wire("encoding mode", &mode)?);
         }
         if self.require_signed_urls == Some(true) {
             pairs.push("requiresignedurls".into());
@@ -566,13 +616,14 @@ mod tests {
             .max_duration_seconds(600)
             .expiry(UNIX_EPOCH + Duration::from_secs(1_700_000_000))
             .allowed_origins(["a.com", "b.com"])
+            .encoding_mode(EncodingMode::PreviewFirst)
             .require_signed_urls(true)
             .upload_metadata()
             .unwrap()
             .unwrap();
         assert!(!metadata.contains(", "), "{metadata}");
         let pairs: Vec<&str> = metadata.split(',').collect();
-        assert_eq!(pairs.len(), 5, "{metadata}");
+        assert_eq!(pairs.len(), 6, "{metadata}");
         let value = |key: &str| {
             pairs
                 .iter()
@@ -583,6 +634,10 @@ mod tests {
         assert_eq!(value("maxdurationseconds").unwrap(), "600");
         assert_eq!(value("expiry").unwrap(), "2023-11-14T22:13:20Z");
         assert_eq!(value("allowedorigins").unwrap(), "a.com,b.com");
+        assert!(
+            pairs.contains(&"encodingmode cHJldmlld0ZpcnN0"),
+            "{metadata}"
+        );
         assert_eq!(pairs.last(), Some(&"requiresignedurls"));
 
         let without_flag = request(&client)
@@ -593,6 +648,12 @@ mod tests {
         assert!(
             request(&client)
                 .max_duration_seconds(0)
+                .upload_metadata()
+                .is_err()
+        );
+        assert!(
+            request(&client)
+                .encoding_mode(EncodingMode::Unknown)
                 .upload_metadata()
                 .is_err()
         );

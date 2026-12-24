@@ -6,7 +6,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use cf_stream::Error;
+use cf_stream::{EncodingMode, Error};
 use common::*;
 use serde_json::json;
 use wiremock::ResponseTemplate;
@@ -31,6 +31,7 @@ async fn direct_upload_body() {
         .expiry(UNIX_EPOCH + Duration::from_secs(1_700_000_000))
         .creator("user-1")
         .require_signed_urls(true)
+        .encoding_mode(EncodingMode::PreviewFirst)
         .send()
         .await
         .unwrap();
@@ -45,6 +46,7 @@ async fn direct_upload_body() {
             "expiry": "2023-11-14T22:13:20Z",
             "creator": "user-1",
             "requireSignedURLs": true,
+            "encodingMode": "previewFirst",
         })
     );
 }
