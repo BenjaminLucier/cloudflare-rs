@@ -109,6 +109,14 @@ use [Conventional Commits](https://www.conventionalcommits.org/)
 **PR title** becomes the commit message and CI checks that it is a
 Conventional Commit. Only `feat`, `fix` and `perf` trigger a release.
 
+## Who decides
+
+This project is maintained by one person, who reviews every change and makes
+the final call on direction. That's a matter of scale, not a closed door: if
+you contribute regularly and want a bigger role, such as reviewing, owning a
+part of the code or helping steer it, say so in an issue. This section will
+change as the project gains maintainers.
+
 ## License
 
 Contributions are licensed under the project's license, `MIT OR Apache-2.0`,
