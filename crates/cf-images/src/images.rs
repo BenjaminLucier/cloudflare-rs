@@ -239,7 +239,7 @@ impl<'a> Images<'a> {
     ///
     /// ```no_run
     /// # async fn run(client: cf_images::Client) -> cf_images::Result<()> {
-    /// #[allow(deprecated)]
+    /// #[expect(deprecated, reason = "page numbers need the v1 endpoint")]
     /// let images = client.images().list_v1().page(2).per_page(50).send().await?;
     /// # Ok(()) }
     /// ```
@@ -1049,7 +1049,7 @@ impl ListImagesV1Request<'_> {
     /// Page number, starting at 1.
     ///
     /// ```no_run
-    /// # #![allow(deprecated)]
+    /// # #![expect(deprecated, reason = "documents the v1 endpoint")]
     /// # async fn run(client: cf_images::Client) -> cf_images::Result<()> {
     /// let images = client.images().list_v1().page(3).send().await?;
     /// # Ok(()) }
@@ -1062,7 +1062,7 @@ impl ListImagesV1Request<'_> {
     /// Images per page (10 to 10 000).
     ///
     /// ```no_run
-    /// # #![allow(deprecated)]
+    /// # #![expect(deprecated, reason = "documents the v1 endpoint")]
     /// # async fn run(client: cf_images::Client) -> cf_images::Result<()> {
     /// let images = client.images().list_v1().per_page(100).send().await?;
     /// # Ok(()) }
@@ -1075,7 +1075,7 @@ impl ListImagesV1Request<'_> {
     /// Only images with this `creator`.
     ///
     /// ```no_run
-    /// # #![allow(deprecated)]
+    /// # #![expect(deprecated, reason = "documents the v1 endpoint")]
     /// # async fn run(client: cf_images::Client) -> cf_images::Result<()> {
     /// let images = client.images().list_v1().creator("user-1").send().await?;
     /// # Ok(()) }
@@ -1092,7 +1092,7 @@ impl ListImagesV1Request<'_> {
     /// As for any API call: see [Errors and retries](crate#errors-and-retries).
     ///
     /// ```no_run
-    /// # #![allow(deprecated)]
+    /// # #![expect(deprecated, reason = "documents the v1 endpoint")]
     /// # async fn run(client: cf_images::Client) -> cf_images::Result<()> {
     /// let images = client.images().list_v1().send().await?;
     /// # Ok(()) }

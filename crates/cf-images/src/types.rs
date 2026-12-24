@@ -28,14 +28,22 @@ macro_rules! string_newtype {
 
             /// Returns the identifier as a string slice.
             ///
-            #[doc = concat!("```\nassert_eq!(cf_images::", stringify!($name), "::new(\"abc\").as_str(), \"abc\");\n```")]
+            #[doc = concat!(
+                "```\nassert_eq!(cf_images::",
+                stringify!($name),
+                "::new(\"abc\").as_str(), \"abc\");\n```"
+            )]
             pub fn as_str(&self) -> &str {
                 &self.0
             }
 
             /// Returns the inner `String`.
             ///
-            #[doc = concat!("```\nlet s: String = cf_images::", stringify!($name), "::new(\"abc\").into_inner();\n```")]
+            #[doc = concat!(
+                "```\nlet s: String = cf_images::",
+                stringify!($name),
+                "::new(\"abc\").into_inner();\n```"
+            )]
             pub fn into_inner(self) -> String {
                 self.0
             }
