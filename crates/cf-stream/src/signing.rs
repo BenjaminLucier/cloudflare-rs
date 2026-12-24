@@ -180,7 +180,8 @@ pub struct TokenBuilder<'a> {
 
 impl TokenBuilder<'_> {
     /// When the token expires. The default is one hour from signing. Cloudflare allows at most 24
-    /// hours from signing; `sign` doesn't check this.
+    /// hours from signing, whatever [`not_before`](Self::not_before) is; [`sign`](Self::sign)
+    /// refuses a later expiry.
     ///
     /// ```no_run
     /// # fn run(signer: cf_stream::TokenSigner) -> cf_stream::Result<()> {
@@ -260,8 +261,9 @@ impl TokenBuilder<'_> {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] if the subject is empty, a time is out of range, the token would
-    /// expire before it becomes valid, or the access rules are invalid.
+    /// [`Error::InvalidInput`] if the subject is empty, a time is out of range, the expiry is more
+    /// than 24 hours from now, the token would expire before it becomes valid, or the access rules
+    /// are invalid.
     ///
     /// ```no_run
     /// # fn run(signer: cf_stream::TokenSigner) -> cf_stream::Result<()> {
@@ -275,7 +277,7 @@ impl TokenBuilder<'_> {
     fn sign_at(&self, now: SystemTime) -> Result<String> {
         crate::types::require_non_empty("token subject", &self.subject)?;
         let expires_at = self.expires_at.unwrap_or(Expiry::at(now + DEFAULT_TTL));
-        let exp = crate::util::unix_secs(expires_at.time()?, "expiry")?;
+        let exp = crate::util::token_expiry(expires_at.time()?, now)?;
         let mut claims = Map::new();
         claims.insert("sub".into(), self.subject.clone().into());
         claims.insert("kid".into(), self.signer.key_id.as_str().into());
@@ -427,6 +429,42 @@ mod tests {
     }
 
     #[test]
+    fn tokens_last_at_most_24_hours_from_signing() {
+        let signer = TokenSigner::new("kid", PKCS1_B64).unwrap();
+        let now = at(1_000) + Duration::from_millis(900);
+        let day = Duration::from_secs(86_400);
+
+        let token = signer.token("uid").expires_at(now + day).sign_at(now);
+        let claims = decode_part(token.unwrap().split('.').nth(1).unwrap());
+        assert_eq!(claims["exp"], 87_400);
+
+        let too_long = signer.token("uid").expires_at(at(87_401));
+        // A later start doesn't move the limit.
+        let starts_later = too_long.clone().not_before(at(80_000));
+        for token in [too_long, starts_later] {
+            let err = token.sign_at(now).unwrap_err();
+            assert!(err.to_string().contains("24 hours"), "{err}");
+        }
+    }
+
+    #[test]
+    fn expires_in_24_hours_can_be_signed_later() {
+        let signer = TokenSigner::new("kid", PKCS1_B64).unwrap();
+        let day = Duration::from_secs(86_400);
+        let token = signer.token("uid").expires_in(day);
+        token.sign().unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+        token.sign().unwrap();
+
+        let err = signer
+            .token("uid")
+            .expires_in(day + Duration::from_secs(60))
+            .sign()
+            .unwrap_err();
+        assert!(matches!(err, Error::InvalidInput(_)), "{err}");
+    }
+
+    #[test]
     fn accepts_pkcs8_and_base64_wrapped_pem() {
         for key in [
             pem(PKCS1_B64),
@@ -489,7 +527,7 @@ mod tests {
                 .token(subject.as_str())
                 .expires_at(at(exp))
                 .access_rule(AccessRule::country(AccessAction::Allow, [country.as_str()]))
-                .sign()
+                .sign_at(at(exp))
                 .unwrap();
             let parts: Vec<&str> = token.split('.').collect();
             proptest::prop_assert_eq!(parts.len(), 3);

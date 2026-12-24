@@ -1506,7 +1506,8 @@ pub struct TokenRequest<'a> {
 }
 
 impl TokenRequest<'_> {
-    /// When the token expires (at most 24 hours from now; the API default is one hour).
+    /// When the token expires. The API default is one hour from now. Cloudflare allows at most 24
+    /// hours from now; [`send`](Self::send) refuses a later expiry.
     ///
     /// ```no_run
     /// # async fn run(client: cf_stream::Client) -> cf_stream::Result<()> {
@@ -1617,8 +1618,9 @@ impl TokenRequest<'_> {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] if the video ID is empty, a time is out of range, or there are too
-    /// many or empty access rules; otherwise as for any API call.
+    /// [`Error::InvalidInput`] if the video ID is empty, a time is out of range, the expiry is more
+    /// than 24 hours from now, or there are too many or empty access rules; otherwise as for any
+    /// API call.
     ///
     /// ```no_run
     /// # async fn run(client: cf_stream::Client) -> cf_stream::Result<()> {
@@ -1634,7 +1636,7 @@ impl TokenRequest<'_> {
         if let Some(at) = self.expires_at {
             body.insert(
                 "exp".into(),
-                crate::util::unix_secs(at.time()?, "expiry")?.into(),
+                crate::util::token_expiry(at.time()?, SystemTime::now())?.into(),
             );
         }
         if let Some(at) = self.not_before {
