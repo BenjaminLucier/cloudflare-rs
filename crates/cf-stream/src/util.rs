@@ -38,16 +38,35 @@ pub(crate) fn unix_secs(at: SystemTime, what: &str) -> Result<u64> {
 
 /// Formats a time as RFC 3339 in UTC with whole seconds, e.g. `2021-09-14T16:00:00Z`.
 pub(crate) fn rfc3339(at: SystemTime, what: &str) -> Result<String> {
+    Ok(format!("{}Z", date_time(unix_secs(at, what)?)))
+}
+
+/// Like [`rfc3339`], but keeps microseconds if there are any, rounding up. Cloudflare's creation
+/// times have microsecond precision, so rounding up selects exactly the videos on either side of
+/// `at`, for an inclusive lower bound and an exclusive upper bound alike.
+pub(crate) fn rfc3339_micros(at: SystemTime, what: &str) -> Result<String> {
     let secs = unix_secs(at, what)?;
+    let nanos = at
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.subsec_nanos());
+    Ok(match nanos.div_ceil(1_000) {
+        0 => format!("{}Z", date_time(secs)),
+        1_000_000 => format!("{}Z", date_time(secs + 1)),
+        micros => format!("{}.{micros:06}Z", date_time(secs)),
+    })
+}
+
+/// Formats Unix seconds as `YYYY-MM-DDTHH:MM:SS` in UTC.
+fn date_time(secs: u64) -> String {
     let days = secs / 86_400;
     let rem = secs % 86_400;
     let (y, m, d) = civil_from_days(days.cast_signed());
-    Ok(format!(
-        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}",
         rem / 3600,
         rem % 3600 / 60,
         rem % 60
-    ))
+    )
 }
 
 /// Days since 1970-01-01 to (year, month, day) in the proleptic Gregorian calendar. Howard
@@ -205,6 +224,18 @@ mod tests {
             "1970-01-01T00:00:00Z"
         );
         assert!(rfc3339(UNIX_EPOCH - Duration::from_secs(1), "t").is_err());
+    }
+
+    #[test]
+    fn rfc3339_micros_rounds_up() {
+        // Multiples of 100 ns, the resolution of `SystemTime` on Windows.
+        let at = |nanos| rfc3339_micros(UNIX_EPOCH + Duration::from_nanos(nanos), "t").unwrap();
+        assert_eq!(at(0), "1970-01-01T00:00:00Z");
+        assert_eq!(at(100), "1970-01-01T00:00:00.000001Z");
+        assert_eq!(at(736_283_000), "1970-01-01T00:00:00.736283Z");
+        assert_eq!(at(736_283_100), "1970-01-01T00:00:00.736284Z");
+        assert_eq!(at(59_999_999_100), "1970-01-01T00:01:00Z");
+        assert!(rfc3339_micros(UNIX_EPOCH - Duration::from_nanos(100), "t").is_err());
     }
 
     #[test]

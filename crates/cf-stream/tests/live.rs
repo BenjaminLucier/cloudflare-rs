@@ -145,8 +145,8 @@ async fn list_date_bounds() -> Result<()> {
         let created = created.clone();
         let name = name.clone();
         async move {
-            // Raw request: the crate's `before`/`after` take a `SystemTime` with whole seconds, but
-            // this needs the exact microseconds.
+            // Raw request: the crate's `before`/`after` take a `SystemTime`, but this needs the
+            // `created` string as the API sent it.
             let url = cf_stream::reqwest::Url::parse_with_params(
                 &format!(
                     "https://api.cloudflare.com/client/v4/accounts/{}/stream",
