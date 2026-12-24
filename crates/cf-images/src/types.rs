@@ -152,8 +152,9 @@ pub(crate) fn require_non_empty(kind: &str, value: &str) -> crate::Result<()> {
     }
 }
 
-/// Checks that `value` can be sent as one segment of a URL path. [`reqwest::Url`] drops `.` and `..`
-/// segments and strips tabs and line breaks, so such an ID would silently address another resource.
+/// Checks that `value` can be sent as one segment of a URL path. [`reqwest::Url`] drops `.` and
+/// `..` segments and strips tabs and line breaks, so such an ID would silently address another
+/// resource.
 pub(crate) fn require_path_segment(kind: &str, value: &str) -> crate::Result<()> {
     require_non_empty(kind, value)?;
     if matches!(value, "." | "..") || value.contains(['\t', '\n', '\r']) {
