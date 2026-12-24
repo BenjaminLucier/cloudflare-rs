@@ -14,6 +14,7 @@ use crate::error::{Error, Result};
 use crate::options::{VideoOptions, video_option_setters};
 use crate::transport::ApiRequest;
 use crate::types::{VideoId, WatermarkId};
+use crate::util::Expiry;
 use crate::watermarks::Watermark;
 
 /// Direct upload endpoints. Created by [`Client::direct_uploads`].
@@ -147,7 +148,7 @@ impl<'a> DirectUploads<'a> {
 pub struct DirectUploadRequest<'a> {
     client: &'a Client,
     max_duration_secs: u32,
-    expiry: Option<SystemTime>,
+    expiry: Option<Expiry>,
     options: VideoOptions,
 }
 
@@ -165,7 +166,7 @@ impl DirectUploadRequest<'_> {
     /// # Ok(()) }
     /// ```
     pub fn expiry(mut self, at: SystemTime) -> Self {
-        self.expiry = Some(at);
+        self.expiry = Some(Expiry::at(at));
         self
     }
 
@@ -181,8 +182,9 @@ impl DirectUploadRequest<'_> {
     ///     .await?;
     /// # Ok(()) }
     /// ```
-    pub fn expires_in(self, ttl: Duration) -> Self {
-        self.expiry(SystemTime::now() + ttl)
+    pub fn expires_in(mut self, ttl: Duration) -> Self {
+        self.expiry = Some(Expiry::after(ttl));
+        self
     }
 
     /// Creates the upload URL.
@@ -204,7 +206,8 @@ impl DirectUploadRequest<'_> {
             crate::util::max_duration(self.max_duration_secs)?.into(),
         );
         if let Some(at) = self.expiry {
-            body.insert("expiry".into(), crate::util::rfc3339(at, "expiry")?.into());
+            let at = crate::util::rfc3339(at.time()?, "expiry")?;
+            body.insert("expiry".into(), at.into());
         }
         self.options.write(&mut body)?;
         let request = ApiRequest::new(Method::POST, ["direct_upload"]).json(body.into());

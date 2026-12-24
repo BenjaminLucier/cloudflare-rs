@@ -1,6 +1,6 @@
 //! Small helpers shared by the request builders.
 
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
@@ -27,6 +27,26 @@ impl Metadata {
 pub(crate) enum Patch<T> {
     Set(T),
     Clear,
+}
+
+/// An expiry captured by a builder: a time, or `None` for one past the end of `SystemTime`, which
+/// is reported when the request is sent or the token signed.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Expiry(Option<SystemTime>);
+
+impl Expiry {
+    pub(crate) fn at(at: SystemTime) -> Self {
+        Self(Some(at))
+    }
+
+    pub(crate) fn after(ttl: Duration) -> Self {
+        Self(SystemTime::now().checked_add(ttl))
+    }
+
+    pub(crate) fn time(self) -> Result<SystemTime> {
+        self.0
+            .ok_or_else(|| Error::InvalidInput("expiry is out of range".into()))
+    }
 }
 
 /// Seconds since the Unix epoch.
@@ -199,7 +219,6 @@ pub(crate) fn wire<T: Serialize>(what: &str, value: &T) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
 
     #[test]
     fn formats_rfc3339() {
