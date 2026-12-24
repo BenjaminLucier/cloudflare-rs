@@ -189,10 +189,12 @@
 //! releases. Response models ignore unknown JSON fields and map unknown enum values to an `Unknown`
 //! variant, so additive API changes don't break deserialization.
 
-// The crate docs link to items that only exist with some features.
 #![cfg_attr(
     not(all(feature = "signing", feature = "webhooks")),
-    allow(rustdoc::broken_intra_doc_links)
+    allow(
+        rustdoc::broken_intra_doc_links,
+        reason = "the crate docs link to items that only exist with some features"
+    )
 )]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
