@@ -714,7 +714,7 @@ impl<'a> LiveInputs<'a> {
     /// ```
     pub async fn lifecycle(&self, delivery: &Delivery, id: impl AsRef<str>) -> Result<Lifecycle> {
         let id = id.as_ref();
-        crate::types::require_non_empty("live input or video ID", id)?;
+        crate::types::require_path_segment("live input or video ID", id)?;
         // API quirk (observed 2026-10-21): this endpoint isn't in the API reference. Unknown IDs
         // get a plain-text `404 not found`, which `public_json` turns into an `Error::Api` with
         // status 404; the response also has undocumented `status`, `chunked` and `unstable` fields.
