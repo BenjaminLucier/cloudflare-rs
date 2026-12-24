@@ -5,9 +5,9 @@
 //! > Cloudflare, Inc.
 //!
 //! It covers the Images REST API for hosted images (uploads, image management, variants, signing
-//! keys, usage statistics and direct creator uploads) and adds two offline helpers: a [delivery URL
-//! builder](Delivery) and [signed URL generation][`UrlSigner`] for private images. Account
-//! configuration, batch tokens and Sourcing Kit migrations aren't covered.
+//! keys, account settings, usage statistics and direct creator uploads) and adds two offline
+//! helpers: a [delivery URL builder](Delivery) and [signed URL generation][`UrlSigner`] for private
+//! images. Batch tokens and Sourcing Kit migrations aren't covered.
 //!
 //! [Cloudflare Images]: https://developers.cloudflare.com/images/
 //!
@@ -83,6 +83,8 @@
 //! | [`SigningKeys::list`] | `GET /v1/keys` |
 //! | [`SigningKeys::create`] | `PUT /v1/keys/{signing_key_name}` |
 //! | [`SigningKeys::delete`] | `DELETE /v1/keys/{signing_key_name}` |
+//! | [`Client::config`] | `GET /v1/config` |
+//! | [`Client::update_config`] | `PATCH /v1/config` |
 //! | [`Client::stats`] | `GET /v1/stats` |
 //! | [`DirectUploads::create`] | `POST /v2/direct_upload` (multipart) |
 //!
@@ -139,6 +141,7 @@
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
 mod client;
+mod config;
 mod delivery;
 mod direct_upload;
 mod error;
@@ -156,6 +159,7 @@ mod variants;
 struct ReadmeDoctests;
 
 pub use client::{Client, ClientBuilder, DEFAULT_BASE_URL};
+pub use config::{AccountConfig, UpdateAccountConfig};
 pub use delivery::{DEFAULT_DELIVERY_BASE, Delivery, FlexibleVariant};
 pub use direct_upload::{DirectUpload, DirectUploadRequest, DirectUploads};
 pub use error::{ApiError, Error, Result};
