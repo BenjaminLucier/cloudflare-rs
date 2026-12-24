@@ -286,4 +286,29 @@ mod tests {
             "1970-01-01T00:00:00Z"
         );
     }
+
+    #[test]
+    fn civil_from_days_counts_every_day_until_2400() {
+        let (mut y, mut m, mut d) = (1970, 1, 1);
+        for day in 0.. {
+            assert_eq!(civil_from_days(day), (y, m, d), "day {day}");
+            let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+            let month_length = match m {
+                2 if leap => 29,
+                2 => 28,
+                4 | 6 | 9 | 11 => 30,
+                _ => 31,
+            };
+            d += 1;
+            if d > month_length {
+                (m, d) = (m + 1, 1);
+            }
+            if m > 12 {
+                (y, m) = (y + 1, 1);
+            }
+            if y > 2400 {
+                break;
+            }
+        }
+    }
 }
