@@ -168,3 +168,31 @@ async fn invalid_header_values_are_rejected_before_sending() {
     assert!(matches!(err, Error::InvalidInput(_)), "{err:?}");
     assert_no_requests(&server).await;
 }
+
+#[tokio::test]
+async fn identifiers_cannot_change_the_path() {
+    let (server, client) = setup().await;
+    let delivery = cf_stream::Delivery::with_base(server.uri().parse().unwrap()).unwrap();
+    for id in ["", ".", "..", "a\nb", ".\t."] {
+        let results = [
+            client.videos().get(&id.into()).await.map(drop),
+            client.captions().delete(&"video".into(), id).await,
+            client
+                .live_inputs()
+                .lifecycle(&delivery, id)
+                .await
+                .map(drop),
+        ];
+        for result in results {
+            let err = result.unwrap_err();
+            assert!(matches!(err, Error::InvalidInput(_)), "{id:?}: {err:?}");
+        }
+    }
+    let client = Client::builder("..", TOKEN)
+        .base_url(server.uri())
+        .build()
+        .unwrap();
+    let err = client.videos().storage_usage().send().await.unwrap_err();
+    assert!(matches!(err, Error::InvalidInput(_)), "{err:?}");
+    assert_no_requests(&server).await;
+}

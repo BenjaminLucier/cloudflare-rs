@@ -188,8 +188,9 @@ impl Transport {
 
     /// The full URL: `{base}/accounts/{account_id}/stream/{segments}?{query}`.
     fn url(&self, request: &ApiRequest) -> Result<Url> {
+        crate::types::require_path_segment("account ID", self.account_id.as_str())?;
         for segment in &request.segments {
-            crate::types::require_non_empty("identifier in the request path", segment)?;
+            crate::types::require_path_segment("identifier in the request path", segment)?;
         }
         let mut url = self.base_url.clone();
         {

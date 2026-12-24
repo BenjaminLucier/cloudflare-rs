@@ -2,8 +2,9 @@
 //!
 //! These wrap plain strings so that, for example, a video ID can't be passed where a live input ID
 //! is expected. They don't validate their contents: Cloudflare is the source of truth for what is a
-//! valid identifier. Empty identifiers are rejected with
-//! [`Error::InvalidInput`](crate::Error::InvalidInput) when a request is sent.
+//! valid identifier. Identifiers that can't be one segment of a URL path (empty, `.`, `..`, or with
+//! a tab or newline) are rejected with [`Error::InvalidInput`](crate::Error::InvalidInput) when a
+//! request is sent.
 
 use std::fmt;
 
@@ -180,6 +181,18 @@ pub(crate) fn require_non_empty(kind: &str, value: &str) -> crate::Result<()> {
     } else {
         Ok(())
     }
+}
+
+/// Checks that `value` stays one segment of a URL path. `url` drops the segments `.` and `..`, and
+/// strips tabs and newlines, so such a value would address a different resource.
+pub(crate) fn require_path_segment(kind: &str, value: &str) -> crate::Result<()> {
+    require_non_empty(kind, value)?;
+    if matches!(value, "." | "..") || value.contains(['\t', '\n', '\r']) {
+        return Err(crate::Error::InvalidInput(format!(
+            "{kind} can't be used in a URL path: {value:?}"
+        )));
+    }
+    Ok(())
 }
 
 /// The wire value of a string enum, or `None` if it can't be serialized (an `Unknown` variant).
