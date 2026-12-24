@@ -185,6 +185,33 @@ mod tests {
     }
 
     #[test]
+    fn vectors_custom_domain_and_encoding() {
+        let vectors = [
+            (
+                "https://example.com/cdn-cgi/imagedelivery/hash/083eb7b2-5392-4565-b69e-aff66acddd00/public",
+                "https://example.com/cdn-cgi/imagedelivery/hash/083eb7b2-5392-4565-b69e-aff66acddd00/public?exp=1700000000&sig=3181a0b5479ee23239787538b290378713ed5853fa1c6de8ce22ae75d1f2b4c1",
+            ),
+            (
+                "https://imagedelivery.net/hash/caf%C3%A9/a%20b%25/public",
+                "https://imagedelivery.net/hash/caf%C3%A9/a%20b%25/public?exp=1700000000&sig=4fa1f4df5e5a1f66a2f69ec99d30744ae894d2ba16e2de4be8baee862c2b0c99",
+            ),
+            (
+                "https://imagedelivery.net/hash/id/public?q=a%2Bb&u=%C3%A9*~&flag&sig=old",
+                "https://imagedelivery.net/hash/id/public?q=a%2Bb&u=%C3%A9*%7E&flag=&exp=1700000000&sig=2dca8d04d0d8b27d3f6e52e783a76c4cb05d2f43c609eee945088b15313f92c7",
+            ),
+        ];
+        for (url, expected) in vectors {
+            let url: Url = url.parse().unwrap();
+            let signed = UrlSigner::new(KEY).sign(&url, at(1_700_000_000)).unwrap();
+            assert_eq!(signed.as_str(), expected);
+            let again = UrlSigner::new(KEY)
+                .sign(&signed, at(1_700_000_000))
+                .unwrap();
+            assert_eq!(again, signed);
+        }
+    }
+
+    #[test]
     fn rejects_pre_epoch_expiry() {
         let url: Url = "https://imagedelivery.net/h/i/v".parse().unwrap();
         let before = UNIX_EPOCH - Duration::from_secs(1);
