@@ -248,6 +248,40 @@ mod tests {
         }
     }
 
+    fn sign(secret: &str, time: u64, body: &[u8]) -> String {
+        let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).unwrap();
+        mac.update(format!("{time}.").as_bytes());
+        mac.update(body);
+        hex::encode(mac.finalize().into_bytes())
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn only_the_signed_body_verifies(
+            secret in ".*",
+            time in 0..253_402_300_800_u64,
+            body: Vec<u8>,
+            other: Vec<u8>,
+        ) {
+            let header = format!("time={time},sig1={}", sign(&secret, time, &body));
+            let verifier = WebhookVerifier::new(secret);
+            let now = UNIX_EPOCH + Duration::from_secs(time);
+            proptest::prop_assert_eq!(verifier.verify_at(&header, &body, now), Ok(()));
+            proptest::prop_assert_eq!(
+                verifier.verify_at(&header, &other, now).is_ok(),
+                body == other
+            );
+        }
+
+        #[test]
+        fn unsigned_headers_never_verify(
+            header in "(time|sig1|[a-z]*)?=?[0-9a-f]*[,= ]*(time|sig1)?=?.*",
+            body: Vec<u8>,
+        ) {
+            proptest::prop_assert!(verify(&header, &body).is_err());
+        }
+    }
+
     #[test]
     fn debug_hides_secret() {
         let debug = format!("{:?}", WebhookVerifier::new("super-secret-value"));

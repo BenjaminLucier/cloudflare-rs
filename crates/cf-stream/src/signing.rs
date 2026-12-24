@@ -476,6 +476,39 @@ mod tests {
         assert!(six.sign().is_err());
     }
 
+    proptest::proptest! {
+        #[test]
+        fn claims_survive_any_input(
+            subject in ".+",
+            key_id in ".+",
+            exp in 1..253_402_300_800_u64,
+            country in ".+",
+        ) {
+            let signer = TokenSigner::new(key_id.as_str(), PKCS1_B64).unwrap();
+            let token = signer
+                .token(subject.as_str())
+                .expires_at(at(exp))
+                .access_rule(AccessRule::country(AccessAction::Allow, [country.as_str()]))
+                .sign()
+                .unwrap();
+            let parts: Vec<&str> = token.split('.').collect();
+            proptest::prop_assert_eq!(parts.len(), 3);
+            proptest::prop_assert_eq!(&decode_part(parts[0])["kid"], &json!(key_id));
+            proptest::prop_assert_eq!(
+                decode_part(parts[1]),
+                json!({
+                    "sub": subject,
+                    "kid": key_id,
+                    "exp": exp,
+                    "accessRules": [
+                        {"type": "ip.geoip.country", "action": "allow", "country": [country]},
+                    ],
+                })
+            );
+            verify(&signer, &token);
+        }
+    }
+
     #[test]
     fn overflowing_expiry_is_an_error() {
         let signer = TokenSigner::new("kid", PKCS1_B64).unwrap();
