@@ -34,12 +34,9 @@ changes, and the same feature names where they apply (`rustls-tls`,
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution process and [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
 
 ```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo nextest run --workspace --all-features
-cargo test --doc --workspace --all-features
-cargo hack check --workspace --feature-powerset
-cargo deny check
+just check   # everything CI checks, except cargo semver-checks
+just test    # the offline tests and doc tests
+just fmt
 ```
 
 Live tests against the real API are `#[ignore]`d; see each crate's

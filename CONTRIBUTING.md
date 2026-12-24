@@ -14,16 +14,29 @@ official [`cloudflare`](https://crates.io/crates/cloudflare) crate.
 
 ## Checks
 
-CI runs the following; run them locally before pushing:
+CI runs the following, and all must pass. [`just check`](https://just.systems/) runs all but
+`cargo semver-checks`:
 
 ```sh
 cargo fmt --all --check
-cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo nextest run --workspace --all-features      # needs cargo-nextest
-cargo test --doc --workspace --all-features
-cargo hack check --workspace --feature-powerset   # needs cargo-hack
-cargo deny check                                  # needs cargo-deny
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+cargo nextest run --workspace --all-features --locked
+cargo test --doc --workspace --all-features --locked
+cargo hack check --workspace --feature-powerset --locked
+cargo +1.87 check --all-features --locked
+RUSTDOCFLAGS="--cfg docsrs -D warnings" cargo +nightly doc --no-deps --all-features --locked
+cargo semver-checks check-release
+cargo publish --dry-run --locked
+cargo deny --locked check
+zizmor .github/workflows
 ```
+
+Tests run on Linux, macOS and Windows. The commands need
+[cargo-nextest](https://nexte.st/), [cargo-hack](https://github.com/taiki-e/cargo-hack),
+[cargo-semver-checks](https://github.com/obi1kenobi/cargo-semver-checks),
+[cargo-deny](https://embarkstudios.github.io/cargo-deny/) and
+[zizmor](https://docs.zizmor.sh/). While you work, `just test`, `just lint` and
+`just fmt` are the quick ones.
 
 The minimum supported Rust version is 1.87; don't raise it without discussion.
 
