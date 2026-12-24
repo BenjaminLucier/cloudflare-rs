@@ -136,8 +136,8 @@ impl Delivery {
     ///
     /// # Errors
     ///
-    /// As for [`url`](Self::url), with `options` in place of the variant name: it must have at least
-    /// one option, and no tab or line break.
+    /// As for [`url`](Self::url), with `options` in place of the variant name: it must have at
+    /// least one option, and no tab or line break.
     ///
     /// ```
     /// use cf_images::{AccountHash, Delivery, Fit, FlexibleVariant};
