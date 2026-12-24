@@ -146,8 +146,8 @@ fn lenient_count<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Option<u64>,
     })
 }
 
-/// Skips entries that aren't Cloudflare errors, and accepts any other shape (including `null`) as no
-/// errors, so an odd `errors` never hides that a request failed.
+/// Skips entries that aren't Cloudflare errors, and accepts any other shape (including `null`) as
+/// no errors, so an odd `errors` never hides that a request failed.
 fn lenient_errors<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Vec<ApiError>, D::Error> {
     Ok(match serde_json::Value::deserialize(de)? {
         serde_json::Value::Array(entries) => entries
