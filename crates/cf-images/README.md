@@ -25,7 +25,7 @@ and signed URL helpers.
 
 ```toml
 [dependencies]
-cf-images = "0.1"
+cf-images = "0.2"
 ```
 
 ```rust no_run
