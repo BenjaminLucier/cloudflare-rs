@@ -178,7 +178,8 @@ pub struct TokenBuilder<'a> {
 }
 
 impl TokenBuilder<'_> {
-    /// When the token expires. The default is one hour from signing.
+    /// When the token expires. The default is one hour from signing. Cloudflare allows at most 24
+    /// hours from signing; `sign` doesn't check this.
     ///
     /// ```no_run
     /// # fn run(signer: cf_stream::TokenSigner) -> cf_stream::Result<()> {
