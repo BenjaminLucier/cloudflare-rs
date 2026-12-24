@@ -6,6 +6,16 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0](https://github.com/BenjaminLucier/cloudflare-rs/compare/cf-images-v0.1.4...cf-images-v0.2.0) - 2026-12-24
+
+### Added
+
+- *(cf-images)* support the account config endpoint ([#68](https://github.com/BenjaminLucier/cloudflare-rs/pull/68))
+
+### Fixed
+
+- *(cf-images)* [**breaking**] return an error for IDs that can't form a delivery URL ([#70](https://github.com/BenjaminLucier/cloudflare-rs/pull/70))
+
 ## [0.1.4](https://github.com/BenjaminLucier/cloudflare-rs/compare/cf-images-v0.1.3...cf-images-v0.1.4) - 2026-12-24
 
 ### Fixed

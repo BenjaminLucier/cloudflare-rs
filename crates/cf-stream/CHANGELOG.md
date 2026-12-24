@@ -6,6 +6,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0](https://github.com/BenjaminLucier/cloudflare-rs/compare/cf-stream-v0.1.5...cf-stream-v0.2.0) - 2026-12-24
+
+### Added
+
+- *(cf-stream)* [**breaking**] refuse signed tokens valid for more than 24 hours ([#72](https://github.com/BenjaminLucier/cloudflare-rs/pull/72))
+- *(cf-stream)* [**breaking**] return an error for IDs that can't form a delivery URL ([#71](https://github.com/BenjaminLucier/cloudflare-rs/pull/71))
+- *(cf-stream)* add encoding mode, preview status, customer code and public details updates ([#69](https://github.com/BenjaminLucier/cloudflare-rs/pull/69))
+
 ## [0.1.5](https://github.com/BenjaminLucier/cloudflare-rs/compare/cf-stream-v0.1.4...cf-stream-v0.1.5) - 2026-12-24
 
 ### Fixed
