@@ -84,6 +84,70 @@ async fn wrong_result_shape_is_a_decode_error() {
 }
 
 #[tokio::test]
+async fn decode_errors_never_hold_secrets() {
+    let (server, client) = setup().await;
+    // Wrong types beside, around and in place of the secret.
+    for result in [
+        json!([{"id": 1, "uid": 1, "modified": 1, "pem": "SECRET", "streamKey": "SECRET"}]),
+        json!({"id": 1, "uid": 1, "modified": 1, "secret": "SECRET", "tokens": "SECRET"}),
+        json!("SECRET"),
+    ] {
+        server.reset().await;
+        Mock::given(any())
+            .respond_with(success(result))
+            .mount(&server)
+            .await;
+        let input = "input".into();
+        let settings = cf_stream::LiveInputSettings::new;
+        let errors = [
+            client.signing_keys().create().await.unwrap_err(),
+            client
+                .videos()
+                .create_token(&"uid".into())
+                .send()
+                .await
+                .unwrap_err(),
+            client.live_inputs().get(&input).await.unwrap_err(),
+            client
+                .live_inputs()
+                .create(settings())
+                .send()
+                .await
+                .unwrap_err(),
+            client
+                .live_inputs()
+                .update(&input, settings())
+                .await
+                .unwrap_err(),
+            client.live_inputs().rotate_keys(&input).await.unwrap_err(),
+            client.live_outputs().list(&input).await.unwrap_err(),
+            client
+                .live_outputs()
+                .create(&input, "rtmp://example.com", "key")
+                .await
+                .unwrap_err(),
+            client
+                .live_outputs()
+                .update(&input, &"output".into(), true)
+                .await
+                .unwrap_err(),
+            client.webhooks().get().await.unwrap_err(),
+            client
+                .webhooks()
+                .set("https://example.com".parse().unwrap())
+                .await
+                .unwrap_err(),
+        ];
+        for err in errors {
+            assert!(matches!(err, Error::Decode { .. }), "{err:?}");
+            let source = std::error::Error::source(&err).unwrap();
+            let text = format!("{err} {err:?} {source}");
+            assert!(!text.contains("SECRET"), "{text}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn connection_failure_is_http_error() {
     let client = Client::builder("acc", "tok")
         // Port 9 (discard) on localhost is almost certainly closed.
@@ -167,68 +231,4 @@ async fn invalid_header_values_are_rejected_before_sending() {
         .unwrap_err();
     assert!(matches!(err, Error::InvalidInput(_)), "{err:?}");
     assert_no_requests(&server).await;
-}
-
-#[tokio::test]
-async fn decode_errors_never_hold_secrets() {
-    let (server, client) = setup().await;
-    // Wrong types beside, around and in place of the secret.
-    for result in [
-        json!([{"id": 1, "uid": 1, "modified": 1, "pem": "SECRET", "streamKey": "SECRET"}]),
-        json!({"id": 1, "uid": 1, "modified": 1, "secret": "SECRET", "tokens": "SECRET"}),
-        json!("SECRET"),
-    ] {
-        server.reset().await;
-        Mock::given(any())
-            .respond_with(success(result))
-            .mount(&server)
-            .await;
-        let input = "input".into();
-        let settings = cf_stream::LiveInputSettings::new;
-        let errors = [
-            client.signing_keys().create().await.unwrap_err(),
-            client
-                .videos()
-                .create_token(&"uid".into())
-                .send()
-                .await
-                .unwrap_err(),
-            client.live_inputs().get(&input).await.unwrap_err(),
-            client
-                .live_inputs()
-                .create(settings())
-                .send()
-                .await
-                .unwrap_err(),
-            client
-                .live_inputs()
-                .update(&input, settings())
-                .await
-                .unwrap_err(),
-            client.live_inputs().rotate_keys(&input).await.unwrap_err(),
-            client.live_outputs().list(&input).await.unwrap_err(),
-            client
-                .live_outputs()
-                .create(&input, "rtmp://example.com", "key")
-                .await
-                .unwrap_err(),
-            client
-                .live_outputs()
-                .update(&input, &"output".into(), true)
-                .await
-                .unwrap_err(),
-            client.webhooks().get().await.unwrap_err(),
-            client
-                .webhooks()
-                .set("https://example.com".parse().unwrap())
-                .await
-                .unwrap_err(),
-        ];
-        for err in errors {
-            assert!(matches!(err, Error::Decode { .. }), "{err:?}");
-            let source = std::error::Error::source(&err).unwrap();
-            let text = format!("{err} {err:?} {source}");
-            assert!(!text.contains("SECRET"), "{text}");
-        }
-    }
 }
