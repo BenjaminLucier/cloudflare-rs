@@ -24,8 +24,9 @@ pub struct DirectUploads<'a> {
 /// A one-time upload URL.
 ///
 /// The end user uploads with a single `multipart/form-data` `POST` to `upload_url`, with the image
-/// in a part named `file`. No authentication is needed for that request.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+/// in a part named `file`. No authentication is needed for that request, so the URL is a secret:
+/// `Debug` output never contains it.
+#[derive(Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[non_exhaustive]
 pub struct DirectUpload {
     /// The ID the image will have once uploaded.
@@ -33,6 +34,18 @@ pub struct DirectUpload {
     /// The one-time URL to upload to.
     #[serde(rename = "uploadURL")]
     pub upload_url: Option<String>,
+}
+
+impl fmt::Debug for DirectUpload {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DirectUpload")
+            .field("id", &self.id)
+            .field(
+                "upload_url",
+                &self.upload_url.as_ref().map(|_| "[REDACTED]"),
+            )
+            .finish()
+    }
 }
 
 impl<'a> DirectUploads<'a> {
@@ -285,6 +298,17 @@ mod tests {
             rfc3339(at(0) + Duration::from_millis(999)).unwrap(),
             "1970-01-01T00:00:00Z"
         );
+    }
+
+    #[test]
+    fn debug_hides_the_upload_url() {
+        let upload: DirectUpload = serde_json::from_str(
+            r#"{"id": "img", "uploadURL": "https://upload.imagedelivery.net/h/secret-path"}"#,
+        )
+        .unwrap();
+        let debug = format!("{upload:?}");
+        assert!(!debug.contains("secret-path"), "{debug}");
+        assert!(debug.contains("img"), "{debug}");
     }
 
     #[test]

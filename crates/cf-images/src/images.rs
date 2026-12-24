@@ -315,9 +315,10 @@ impl fmt::Debug for UploadSource {
                 .field("filename", filename)
                 .field("length", length)
                 .finish(),
-            SourceKind::Url(url) => f
+            // A presigned URL gives access to the file.
+            SourceKind::Url(_) => f
                 .debug_tuple("UploadSource::Url")
-                .field(&url.as_str())
+                .field(&"[REDACTED]")
                 .finish(),
         }
     }
@@ -1104,5 +1105,17 @@ impl ListImagesV1Request<'_> {
             .query_opt("creator", self.creator.as_deref());
         let list: ImageListV1 = self.client.inner.json(request).await?;
         Ok(list.images)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn debug_hides_the_source_url() {
+        let url = "https://bucket.example/cat.png?X-Amz-Signature=secret-signature";
+        let debug = format!("{:?}", UploadSource::url(url.parse().unwrap()));
+        assert!(!debug.contains("secret-signature"), "{debug}");
     }
 }
