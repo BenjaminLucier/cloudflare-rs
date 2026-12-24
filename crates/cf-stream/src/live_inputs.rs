@@ -313,8 +313,9 @@ impl RecordingSettings {
     }
 }
 
-/// A restreaming destination of a live input. Its `Debug` output never contains the stream key.
-#[derive(Clone, Debug, Deserialize)]
+/// A restreaming destination of a live input. Its `Debug` output never contains the stream key, or
+/// the URL, which can hold credentials (an SRT passphrase, for example).
+#[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct Output {
@@ -326,6 +327,17 @@ pub struct Output {
     pub stream_key: Option<SecretString>,
     /// Whether the output is active.
     pub enabled: Option<bool>,
+}
+
+impl fmt::Debug for Output {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Output")
+            .field("uid", &self.uid)
+            .field("url", &self.url.as_ref().map(|_| "[REDACTED]"))
+            .field("stream_key", &self.stream_key)
+            .field("enabled", &self.enabled)
+            .finish()
+    }
 }
 
 /// Whether a live input is broadcasting right now, from [`LiveInputs::lifecycle`].
@@ -911,6 +923,17 @@ impl<'a> LiveOutputs<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn debug_hides_the_output_url() {
+        let output: Output = serde_json::from_str(
+            r#"{"uid": "out", "url": "srt://live.example:778?passphrase=secret-phrase"}"#,
+        )
+        .unwrap();
+        let debug = format!("{output:?}");
+        assert!(!debug.contains("secret-phrase"), "{debug}");
+        assert!(debug.contains("out"), "{debug}");
+    }
 
     #[test]
     fn status_is_lenient() {

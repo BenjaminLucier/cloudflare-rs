@@ -1,6 +1,7 @@
 //! Direct creator uploads (one-time upload URLs that let an end user upload a video straight to
 //! Cloudflare without seeing your API token) and tus resumable upload creation.
 
+use std::fmt;
 use std::time::{Duration, SystemTime};
 
 use base64::Engine as _;
@@ -28,8 +29,8 @@ pub struct DirectUploads<'a> {
 ///
 /// The end user uploads with a single `multipart/form-data` `POST` to `upload_url`, with the video
 /// (at most 200 MB) in a part named `file`. No authentication is needed for that request. The URL
-/// also accepts tus uploads for larger files.
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+/// also accepts tus uploads for larger files. It is a secret: `Debug` output never contains it.
+#[derive(Clone, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct DirectUpload {
@@ -44,6 +45,20 @@ pub struct DirectUpload {
     pub watermark: Option<Watermark>,
 }
 
+impl fmt::Debug for DirectUpload {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DirectUpload")
+            .field("uid", &self.uid)
+            .field(
+                "upload_url",
+                &self.upload_url.as_ref().map(|_| "[REDACTED]"),
+            )
+            .field("scheduled_deletion", &self.scheduled_deletion)
+            .field("watermark", &self.watermark)
+            .finish()
+    }
+}
+
 /// A resumable (tus) upload created by [`DirectUploads::create_tus`].
 ///
 /// Send the file to [`location`](Self::location) with any [tus
@@ -51,8 +66,9 @@ pub struct DirectUpload {
 /// `Tus-Resumable: 1.0.0`, `Upload-Offset` and `Content-Type: application/offset+octet-stream`, in
 /// chunks of one size, from 5 MiB to 200 MiB and a multiple of 256 KiB (except the last chunk).
 /// Unless the upload was created with [`direct_user`](TusUploadRequest::direct_user), every request
-/// must also carry your API token as `Authorization: Bearer ...`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// must also carry your API token as `Authorization: Bearer ...`. `Debug` output never contains the
+/// location.
+#[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct TusUpload {
     /// The upload URL (the `Location` response header). It is on a Cloudflare host, currently
@@ -61,6 +77,15 @@ pub struct TusUpload {
     pub location: Url,
     /// The ID the video will have (the `stream-media-id` response header).
     pub video_id: Option<VideoId>,
+}
+
+impl fmt::Debug for TusUpload {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TusUpload")
+            .field("location", &"[REDACTED]")
+            .field("video_id", &self.video_id)
+            .finish()
+    }
 }
 
 impl<'a> DirectUploads<'a> {
@@ -511,6 +536,24 @@ mod tests {
 
     fn decode(value: &str) -> String {
         String::from_utf8(BASE64.decode(value).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn debug_hides_the_upload_urls() {
+        let upload: DirectUpload = serde_json::from_str(
+            r#"{"uid": "vid", "uploadURL": "https://upload.videodelivery.net/secret-path"}"#,
+        )
+        .unwrap();
+        let tus = TusUpload {
+            location: "https://upload.example/tus/secret-path?tusv2=true"
+                .parse()
+                .unwrap(),
+            video_id: Some("vid".into()),
+        };
+        for debug in [format!("{upload:?}"), format!("{tus:?}")] {
+            assert!(!debug.contains("secret-path"), "{debug}");
+            assert!(debug.contains("vid"), "{debug}");
+        }
     }
 
     #[test]

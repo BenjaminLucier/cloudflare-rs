@@ -1346,13 +1346,24 @@ impl UploadRequest<'_> {
 // Copy and clip
 
 /// A pending upload from a URL. Created by [`Videos::copy`].
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 #[must_use = "a copy request does nothing until you call `send`"]
 #[non_exhaustive]
 pub struct CopyRequest<'a> {
     client: &'a Client,
     url: Url,
     options: VideoOptions,
+}
+
+impl fmt::Debug for CopyRequest<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CopyRequest")
+            .field("client", &self.client)
+            // A presigned URL gives access to the file.
+            .field("url", &"[REDACTED]")
+            .field("options", &self.options)
+            .finish()
+    }
 }
 
 impl CopyRequest<'_> {
@@ -1647,5 +1658,18 @@ impl TokenRequest<'_> {
         let request = ApiRequest::new(Method::POST, [self.id.as_str(), "token"]).json(body.into());
         let response: TokenResponse = self.client.inner.secret_json(request).await?;
         Ok(response.token)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn debug_hides_the_copied_url() {
+        let client = Client::new("acc", "tok").unwrap();
+        let url = "https://bucket.example/a.mp4?X-Amz-Signature=secret-signature";
+        let debug = format!("{:?}", client.videos().copy(url.parse().unwrap()));
+        assert!(!debug.contains("secret-signature"), "{debug}");
     }
 }
