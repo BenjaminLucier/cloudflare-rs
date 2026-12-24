@@ -8,7 +8,9 @@ use std::fmt;
 use reqwest::Url;
 
 use crate::error::{Error, Result};
-use crate::types::{AccountHash, ImageId, VariantName};
+use crate::types::{
+    AccountHash, ImageId, VariantName, require_path_segment, require_path_segments,
+};
 use crate::variants::Fit;
 
 /// The default delivery host.
@@ -19,8 +21,9 @@ pub const DEFAULT_DELIVERY_BASE: &str = "https://imagedelivery.net/";
 /// ```
 /// use cf_images::{AccountHash, Delivery, FlexibleVariant};
 ///
+/// # fn main() -> cf_images::Result<()> {
 /// let delivery = Delivery::new(AccountHash::new("ZWd9g1K7eljCn_KDTu_MWA"));
-/// let url = delivery.url(&"083eb7b2-5392-4565-b69e-aff66acddd00".into(), &"public".into());
+/// let url = delivery.url(&"083eb7b2-5392-4565-b69e-aff66acddd00".into(), &"public".into())?;
 /// assert_eq!(
 ///     url.as_str(),
 ///     "https://imagedelivery.net/ZWd9g1K7eljCn_KDTu_MWA/083eb7b2-5392-4565-b69e-aff66acddd00/public"
@@ -29,8 +32,9 @@ pub const DEFAULT_DELIVERY_BASE: &str = "https://imagedelivery.net/";
 /// let flexible = delivery.flexible_url(
 ///     &"083eb7b2-5392-4565-b69e-aff66acddd00".into(),
 ///     &FlexibleVariant::new().width(400).height(300),
-/// );
+/// )?;
 /// assert!(flexible.as_str().ends_with("/w=400,h=300"));
+/// # Ok(()) }
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -68,7 +72,7 @@ impl Delivery {
     ///
     /// # fn run() -> cf_images::Result<()> {
     /// let delivery = Delivery::custom_domain(AccountHash::new("hash"), "example.com")?;
-    /// let url = delivery.url(&"img".into(), &"public".into());
+    /// let url = delivery.url(&"img".into(), &"public".into())?;
     /// assert_eq!(url.as_str(), "https://example.com/cdn-cgi/imagedelivery/hash/img/public");
     /// # Ok(()) }
     /// ```
@@ -103,16 +107,26 @@ impl Delivery {
 
     /// The URL of `image_id` in a named variant.
     ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`] if the account hash, `image_id` or `variant` can't be part of a URL
+    /// path: it is empty, is `.` or `..` (or has such a segment, for an `image_id` containing `/`),
+    /// or contains a tab or line break. The URL would point to something else.
+    ///
     /// ```
     /// use cf_images::{AccountHash, Delivery};
     ///
+    /// # fn main() -> cf_images::Result<()> {
     /// let delivery = Delivery::new(AccountHash::new("hash"));
     /// // Custom IDs containing `/` keep their path structure.
-    /// let url = delivery.url(&"products/42".into(), &"thumbnail".into());
+    /// let url = delivery.url(&"products/42".into(), &"thumbnail".into())?;
     /// assert_eq!(url.as_str(), "https://imagedelivery.net/hash/products/42/thumbnail");
+    ///
+    /// assert!(delivery.url(&"products/../42".into(), &"thumbnail".into()).is_err());
+    /// # Ok(()) }
     /// ```
-    pub fn url(&self, image_id: &ImageId, variant: &VariantName) -> Url {
-        self.build(image_id, variant.as_str())
+    pub fn url(&self, image_id: &ImageId, variant: &VariantName) -> Result<Url> {
+        self.build(image_id, "variant name", variant.as_str())
     }
 
     /// The URL of `image_id` resized on the fly with [flexible
@@ -121,18 +135,29 @@ impl Delivery {
     /// [`Client::update_config`](crate::Client::update_config). Cloudflare doesn't support them for
     /// images that require signed URLs.
     ///
+    /// # Errors
+    ///
+    /// As for [`url`](Self::url), with `options` in place of the variant name: it must have at
+    /// least one option, and no tab or line break.
+    ///
     /// ```
     /// use cf_images::{AccountHash, Delivery, Fit, FlexibleVariant};
     ///
+    /// # fn main() -> cf_images::Result<()> {
     /// let delivery = Delivery::new(AccountHash::new("hash"));
-    /// let url = delivery.flexible_url(&"img".into(), &FlexibleVariant::new().width(200).fit(Fit::Cover));
+    /// let options = FlexibleVariant::new().width(200).fit(Fit::Cover);
+    /// let url = delivery.flexible_url(&"img".into(), &options)?;
     /// assert_eq!(url.as_str(), "https://imagedelivery.net/hash/img/w=200,fit=cover");
+    /// # Ok(()) }
     /// ```
-    pub fn flexible_url(&self, image_id: &ImageId, options: &FlexibleVariant) -> Url {
-        self.build(image_id, &options.to_string())
+    pub fn flexible_url(&self, image_id: &ImageId, options: &FlexibleVariant) -> Result<Url> {
+        self.build(image_id, "flexible variant", &options.to_string())
     }
 
-    fn build(&self, image_id: &ImageId, last: &str) -> Url {
+    fn build(&self, image_id: &ImageId, last_kind: &str, last: &str) -> Result<Url> {
+        require_path_segment("account hash", self.account_hash.as_str())?;
+        require_path_segments("image ID", image_id.as_str())?;
+        require_path_segment(last_kind, last)?;
         let mut url = self.base.clone();
         // `base` is always an http(s) URL, so it can be a base.
         if let Ok(mut path) = url.path_segments_mut() {
@@ -141,7 +166,7 @@ impl Delivery {
                 .extend(image_id.as_str().split('/'))
                 .push(last);
         }
-        url
+        Ok(url)
     }
 }
 
@@ -310,11 +335,86 @@ mod tests {
     #[test]
     fn segments_are_encoded() {
         let d = Delivery::new(AccountHash::new("h"));
-        let url = d.url(&"a b/c?d".into(), &"public".into());
+        let url = d.url(&"a b/c?d".into(), &"public".into()).unwrap();
         assert_eq!(
             url.as_str(),
             "https://imagedelivery.net/h/a%20b/c%3Fd/public"
         );
+    }
+
+    fn message(result: Result<Url>) -> String {
+        match result {
+            Err(Error::InvalidInput(message)) => message,
+            other => panic!("expected InvalidInput, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn unusable_image_ids_are_rejected() {
+        let d = Delivery::new(AccountHash::new("h"));
+        let flexible = FlexibleVariant::new().width(1);
+        for id in [
+            ".", "..", "../x", "a/..", "a/../b", "a/./b", "\t..", "a\tb", "a/b\n", "a\r/b",
+        ] {
+            for result in [
+                d.url(&id.into(), &"public".into()),
+                d.flexible_url(&id.into(), &flexible),
+            ] {
+                let message = message(result);
+                assert!(message.starts_with("image ID"), "{message}");
+                assert!(message.contains(&format!("{id:?}")), "{message}");
+            }
+        }
+        assert_eq!(
+            message(d.url(&"".into(), &"public".into())),
+            "image ID must not be empty"
+        );
+    }
+
+    #[test]
+    fn unusable_variants_are_rejected() {
+        let d = Delivery::new(AccountHash::new("h"));
+        for variant in ["", ".", "..", "a\tb"] {
+            let message = message(d.url(&"i".into(), &variant.into()));
+            assert!(message.starts_with("variant name"), "{message}");
+        }
+        for options in [
+            FlexibleVariant::new(),
+            FlexibleVariant::new().fit(Fit::Unknown),
+            FlexibleVariant::new().gravity("0.5\tx0.5"),
+        ] {
+            let message = message(d.flexible_url(&"i".into(), &options));
+            assert!(message.starts_with("flexible variant"), "{message}");
+        }
+    }
+
+    #[test]
+    fn unusable_account_hashes_are_rejected() {
+        for hash in ["", ".", "..", "a\nb"] {
+            let d = Delivery::new(AccountHash::new(hash));
+            let message = message(d.url(&"i".into(), &"public".into()));
+            assert!(message.starts_with("account hash"), "{message}");
+        }
+    }
+
+    #[test]
+    fn unusual_image_ids_keep_every_segment() {
+        let d = Delivery::new(AccountHash::new("h"));
+        for (id, path) in [
+            ("products/42", "products/42"),
+            ("a//b", "a//b"),
+            ("/a/", "/a/"),
+            ("...", "..."),
+            (".hidden/a..b", ".hidden/a..b"),
+            ("%2e%2e/x", "%252e%252e/x"),
+            ("a\\..", "a%5C.."),
+            ("café", "caf%C3%A9"),
+        ] {
+            assert_eq!(
+                d.url(&id.into(), &"public".into()).unwrap().as_str(),
+                format!("https://imagedelivery.net/h/{path}/public")
+            );
+        }
     }
 
     #[test]
@@ -322,7 +422,7 @@ mod tests {
         let d = Delivery::custom_domain(AccountHash::new("h"), "http://localhost:8080/ignored")
             .unwrap();
         assert_eq!(
-            d.url(&"i".into(), &"v".into()).as_str(),
+            d.url(&"i".into(), &"v".into()).unwrap().as_str(),
             "http://localhost:8080/cdn-cgi/imagedelivery/h/i/v"
         );
         for zone in ["", "ftp://example.com", "data://x", "file:///etc"] {

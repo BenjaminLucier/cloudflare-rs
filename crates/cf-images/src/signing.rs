@@ -28,7 +28,7 @@ use crate::error::{Error, Result};
 ///
 /// # fn run() -> cf_images::Result<()> {
 /// let delivery = Delivery::new(AccountHash::new("hash"));
-/// let url = delivery.url(&"image-id".into(), &"public".into());
+/// let url = delivery.url(&"image-id".into(), &"public".into())?;
 ///
 /// let signer = UrlSigner::new("signing-key-value");
 /// let signed = signer.sign(&url, UNIX_EPOCH + Duration::from_secs(1_700_000_000))?;

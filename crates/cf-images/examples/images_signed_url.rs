@@ -21,7 +21,7 @@ fn main() -> anyhow::Result<()> {
     ));
     let signer = UrlSigner::new(std::env::var("CF_SIGNING_KEY").context("CF_SIGNING_KEY")?);
 
-    let url = delivery.url(&image_id.into(), &variant.into());
+    let url = delivery.url(&image_id.into(), &variant.into())?;
     let signed_url = signer.sign_for(&url, Duration::from_secs(60 * 60))?;
     println!("{signed_url}");
     Ok(())

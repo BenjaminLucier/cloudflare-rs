@@ -129,7 +129,7 @@ async fn full_lifecycle() -> Result<()> {
             .context("account has a signing key")?;
         let signer = cf_images::UrlSigner::new(key);
         let delivery = Delivery::new(account_hash.clone());
-        let url = delivery.url(&id, &"public".into());
+        let url = delivery.url(&id, &"public".into())?;
 
         let http = cf_images::reqwest::Client::new();
         let unsigned = http.get(url.clone()).send().await?;

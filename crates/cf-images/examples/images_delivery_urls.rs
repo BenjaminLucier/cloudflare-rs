@@ -12,7 +12,7 @@ fn main() -> anyhow::Result<()> {
 
     // https://imagedelivery.net/{hash}/{image}/{variant}
     let delivery = Delivery::new(hash.clone());
-    println!("{}", delivery.url(&image, &"public".into()));
+    println!("{}", delivery.url(&image, &"public".into())?);
 
     // Resize on the fly (flexible variants must be enabled for the account).
     let options = FlexibleVariant::new()
@@ -20,10 +20,10 @@ fn main() -> anyhow::Result<()> {
         .height(300)
         .fit(Fit::Cover)
         .quality(80);
-    println!("{}", delivery.flexible_url(&image, &options));
+    println!("{}", delivery.flexible_url(&image, &options)?);
 
     // Through your own zone: https://{zone}/cdn-cgi/imagedelivery/{hash}/...
     let custom = Delivery::custom_domain(hash, "images.example.com")?;
-    println!("{}", custom.url(&image, &"public".into()));
+    println!("{}", custom.url(&image, &"public".into())?);
     Ok(())
 }

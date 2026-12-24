@@ -25,7 +25,7 @@ and signed URL helpers.
 
 ```toml
 [dependencies]
-cf-images = "0.1"
+cf-images = "0.2"
 ```
 
 ```rust no_run
@@ -54,7 +54,7 @@ use cf_images::{AccountHash, Delivery, UrlSigner};
 
 fn main() -> cf_images::Result<()> {
     let delivery = Delivery::new(AccountHash::new("your-account-hash"));
-    let url = delivery.url(&"image-id".into(), &"public".into());
+    let url = delivery.url(&"image-id".into(), &"public".into())?;
     let signed = UrlSigner::new("signing-key-value").sign_for(&url, Duration::from_secs(3600))?;
     println!("{signed}");
     Ok(())
