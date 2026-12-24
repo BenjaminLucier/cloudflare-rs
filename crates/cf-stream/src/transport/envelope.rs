@@ -13,9 +13,6 @@ use crate::error::{ApiError, Error, Result};
 /// (`messages`, `result_info`, ...) is ignored.
 #[derive(Deserialize)]
 struct Envelope<T> {
-    success: Option<bool>,
-    #[serde(default)]
-    errors: Vec<ApiError>,
     result: Option<T>,
     /// Remaining items after this page (video list only).
     #[serde(default, deserialize_with = "lenient_count")]
@@ -36,7 +33,7 @@ pub(crate) struct PageInfo {
 #[derive(Deserialize)]
 struct ErrorEnvelope {
     success: Option<bool>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient_errors")]
     errors: Vec<ApiError>,
 }
 
@@ -58,17 +55,8 @@ pub(crate) fn parse_page<T: DeserializeOwned>(
     headers: &HeaderMap,
     body: &[u8],
 ) -> Result<(T, PageInfo)> {
-    if !status.is_success() {
-        return Err(api_error(status, headers, body));
-    }
+    check(status, headers, body)?;
     let envelope: Envelope<T> = serde_json::from_slice(body).map_err(|e| Error::decode(body, e))?;
-    if envelope.success == Some(false) {
-        return Err(Error::Api {
-            status: status.as_u16(),
-            errors: envelope.errors,
-            retry_after: retry_after(headers),
-        });
-    }
     let info = PageInfo {
         range: envelope.range,
         total: envelope.total,
@@ -82,8 +70,9 @@ pub(crate) fn parse_page<T: DeserializeOwned>(
     Ok((result, info))
 }
 
-/// For endpoints whose successful response is ignored (deletes, live input enable/disable). Any 2xx
-/// response is a success unless it is a JSON envelope with `"success": false`.
+/// Any 2xx response is a success unless it is a JSON envelope with `"success": false`. This is the
+/// whole check for endpoints whose successful response is ignored (deletes, live input
+/// enable/disable).
 ///
 /// API quirk (observed 2026-10-21): delete responses differ by endpoint and
 /// from the API reference. A video delete returns 200 with an empty body;
@@ -154,6 +143,18 @@ fn lenient_count<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Option<u64>,
             .or_else(|| n.as_f64().filter(|f| *f >= 0.0).map(|f| f as u64)),
         serde_json::Value::String(s) => s.trim().parse().ok(),
         _ => None,
+    })
+}
+
+/// Skips entries that aren't Cloudflare errors, and accepts any other shape (including `null`) as
+/// no errors, so an odd `errors` never hides that a request failed.
+fn lenient_errors<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Vec<ApiError>, D::Error> {
+    Ok(match serde_json::Value::deserialize(de)? {
+        serde_json::Value::Array(entries) => entries
+            .into_iter()
+            .filter_map(|entry| serde_json::from_value(entry).ok())
+            .collect(),
+        _ => Vec::new(),
     })
 }
 
@@ -260,6 +261,38 @@ mod tests {
         assert_eq!(err.api_errors()[0].code(), 10003);
         let err = check(StatusCode::NOT_FOUND, &HeaderMap::new(), b"").unwrap_err();
         assert!(err.is_not_found());
+    }
+
+    #[test]
+    fn failure_is_reported_whatever_the_result() {
+        for result in ["{}", r#""""#, "[1]"] {
+            let body = format!(
+                r#"{{"success":false,"errors":[{{"code":5400,"message":"bad"}}],"result":{result}}}"#
+            );
+            let err = parse::<Vec<String>>(ok(), &HeaderMap::new(), body.as_bytes()).unwrap_err();
+            assert_eq!(err.api_errors().len(), 1, "{result}: {err:?}");
+        }
+    }
+
+    #[test]
+    fn check_rejects_failures_with_odd_errors() {
+        for (errors, known) in [
+            ("null", 0),
+            (r#""bad""#, 0),
+            (r#"[{"code":"x"},{"code":10003,"message":"nope"}]"#, 1),
+        ] {
+            let body = format!(r#"{{"success":false,"errors":{errors},"result":null}}"#);
+            let err = check(ok(), &HeaderMap::new(), body.as_bytes()).expect_err(errors);
+            assert_eq!(err.status(), Some(200));
+            assert_eq!(err.api_errors().len(), known, "{errors}");
+        }
+    }
+
+    #[test]
+    fn null_errors_are_accepted() {
+        let body = br#"{"success":true,"errors":null,"messages":null,"result":[1]}"#;
+        let result: Vec<u32> = parse(ok(), &HeaderMap::new(), body).unwrap();
+        assert_eq!(result, [1]);
     }
 
     #[test]
