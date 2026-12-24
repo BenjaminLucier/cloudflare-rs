@@ -270,6 +270,25 @@ fn uids(videos: &[Video]) -> Vec<&str> {
         .collect()
 }
 
+#[tokio::test]
+async fn list_bounds_keep_sub_second_precision() {
+    let (server, client) = setup().await;
+    mock("GET", "")
+        .and(query_param("after", "2023-11-14T22:13:20.250000Z"))
+        .and(query_param("before", "2023-11-14T22:13:21.000001Z"))
+        .respond_with(success(json!([])))
+        .mount(&server)
+        .await;
+    client
+        .videos()
+        .list()
+        .after(UNIX_EPOCH + Duration::from_millis(1_700_000_000_250))
+        .before(UNIX_EPOCH + Duration::new(1_700_000_001, 1))
+        .send()
+        .await
+        .unwrap();
+}
+
 // The live API treats `before` as exclusive and `after` as inclusive (see the `list_date_bounds`
 // live test); these mocks behave the same way.
 

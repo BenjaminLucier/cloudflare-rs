@@ -745,7 +745,7 @@ enum Bound {
 impl Bound {
     fn render(&self, what: &str) -> Result<String> {
         match self {
-            Self::At(at) => crate::util::rfc3339(*at, what),
+            Self::At(at) => crate::util::rfc3339_micros(*at, what),
             Self::Raw(raw) => Ok(raw.clone()),
         }
     }
