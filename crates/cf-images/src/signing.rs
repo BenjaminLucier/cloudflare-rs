@@ -110,7 +110,8 @@ impl UrlSigner {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`](crate::Error::InvalidInput) if the expiry is before the Unix epoch.
+    /// [`Error::InvalidInput`](crate::Error::InvalidInput) if the expiry is too far in the future
+    /// to represent.
     ///
     /// ```
     /// # fn run() -> cf_images::Result<()> {
@@ -120,7 +121,10 @@ impl UrlSigner {
     /// # Ok(()) }
     /// ```
     pub fn sign_for(&self, url: &Url, ttl: Duration) -> Result<Url> {
-        self.sign(url, SystemTime::now() + ttl)
+        let expires_at = SystemTime::now()
+            .checked_add(ttl)
+            .ok_or_else(|| Error::InvalidInput("expiry is too far in the future".into()))?;
+        self.sign(url, expires_at)
     }
 
     fn hmac_hex(&self, message: &[u8]) -> Result<String> {
@@ -189,6 +193,15 @@ mod tests {
         let url: Url = "https://imagedelivery.net/h/i/v".parse().unwrap();
         let before = UNIX_EPOCH - Duration::from_secs(1);
         assert!(UrlSigner::new(KEY).sign(&url, before).is_err());
+    }
+
+    #[test]
+    fn rejects_overflowing_ttl() {
+        let url: Url = "https://imagedelivery.net/h/i/v".parse().unwrap();
+        let err = UrlSigner::new(KEY)
+            .sign_for(&url, Duration::MAX)
+            .unwrap_err();
+        assert!(matches!(err, Error::InvalidInput(_)), "{err:?}");
     }
 
     #[test]

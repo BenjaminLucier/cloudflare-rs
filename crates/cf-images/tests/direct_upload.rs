@@ -71,3 +71,17 @@ async fn direct_upload_error() {
     let err = client.direct_uploads().create().send().await.unwrap_err();
     assert_eq!(err.api_errors()[0].message(), "Bad expiry");
 }
+
+#[tokio::test]
+async fn overflowing_expiry_is_rejected_without_a_request() {
+    let (server, client) = setup().await;
+    let err = client
+        .direct_uploads()
+        .create()
+        .expires_in(Duration::MAX)
+        .send()
+        .await
+        .unwrap_err();
+    assert!(matches!(err, cf_images::Error::InvalidInput(_)), "{err:?}");
+    assert!(server.received_requests().await.unwrap().is_empty());
+}

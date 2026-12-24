@@ -71,13 +71,20 @@ impl<'a> DirectUploads<'a> {
     }
 }
 
+/// When the upload URL stops working. The setters can't fail, so an overflow is reported by `send`.
+#[derive(Clone, Copy, Debug)]
+enum Expiry {
+    At(SystemTime),
+    Overflow,
+}
+
 /// A pending direct upload URL request. Created by [`DirectUploads::create`].
 #[must_use = "a direct upload request does nothing until you call `send`"]
 #[non_exhaustive]
 pub struct DirectUploadRequest<'a> {
     client: &'a Client,
     id: Option<ImageId>,
-    expiry: Option<SystemTime>,
+    expiry: Option<Expiry>,
     metadata: Option<Metadata>,
     require_signed_urls: Option<bool>,
     creator: Option<String>,
@@ -121,7 +128,7 @@ impl DirectUploadRequest<'_> {
     /// # Ok(()) }
     /// ```
     pub fn expiry(mut self, at: SystemTime) -> Self {
-        self.expiry = Some(at);
+        self.expiry = Some(Expiry::At(at));
         self
     }
 
@@ -137,8 +144,13 @@ impl DirectUploadRequest<'_> {
     ///     .await?;
     /// # Ok(()) }
     /// ```
-    pub fn expires_in(self, ttl: Duration) -> Self {
-        self.expiry(SystemTime::now() + ttl)
+    pub fn expires_in(mut self, ttl: Duration) -> Self {
+        self.expiry = Some(
+            SystemTime::now()
+                .checked_add(ttl)
+                .map_or(Expiry::Overflow, Expiry::At),
+        );
+        self
     }
 
     /// Attaches user metadata to the future image.
@@ -181,8 +193,8 @@ impl DirectUploadRequest<'_> {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] if the ID is empty, the metadata can't be serialized or the expiry
-    /// is before 1970; otherwise as for any API call.
+    /// [`Error::InvalidInput`] if the ID is empty, the metadata can't be serialized, or the expiry
+    /// is before 1970 or too far in the future to represent; otherwise as for any API call.
     ///
     /// ```no_run
     /// # async fn run(client: cf_images::Client) -> cf_images::Result<()> {
@@ -195,8 +207,14 @@ impl DirectUploadRequest<'_> {
             crate::types::require_non_empty("image ID", id.as_str())?;
             form = form.text("id", id.into_inner());
         }
-        if let Some(at) = self.expiry {
-            form = form.text("expiry", rfc3339(at)?);
+        match self.expiry {
+            Some(Expiry::At(at)) => form = form.text("expiry", rfc3339(at)?),
+            Some(Expiry::Overflow) => {
+                return Err(Error::InvalidInput(
+                    "expiry is too far in the future".into(),
+                ));
+            }
+            None => {}
         }
         if let Some(metadata) = self.metadata {
             form = form.text("metadata", metadata.into_json_string()?);
