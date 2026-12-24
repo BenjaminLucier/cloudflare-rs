@@ -161,7 +161,10 @@ impl Transport {
     }
 
     /// Sends a prepared request, reads the whole response, and traces it.
-    #[cfg_attr(not(feature = "tracing"), allow(unused_variables))]
+    #[cfg_attr(
+        not(feature = "tracing"),
+        expect(unused_variables, reason = "`method` and `url` are only traced")
+    )]
     async fn execute(
         &self,
         builder: reqwest::RequestBuilder,
