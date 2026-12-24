@@ -3,7 +3,9 @@
   "clippedFrom": "ea95132c15732412d22c1476fa83f27a",
   "created": "2014-01-02T02:20:00.123Z",
   "creator": "creator-id_abcde12345",
+  "customerCode": "m033z5x00ks6nunl",
   "duration": 5.5,
+  "encodingMode": "previewFirst",
   "input": {"height": 1080, "width": 1920},
   "liveInput": "fc0a8dc887b16759bfd9ad922230a014",
   "maxDurationSeconds": null,
@@ -15,6 +17,7 @@
     "hls": "https://customer-m033z5x00ks6nunl.cloudflarestream.com/ea95132c15732412d22c1476fa83f27a/manifest/video.m3u8"
   },
   "preview": "https://customer-m033z5x00ks6nunl.cloudflarestream.com/ea95132c15732412d22c1476fa83f27a/watch",
+  "previewStatus": "not-eligible-video-codec",
   "publicDetails": {"channel_link": null, "logo": null, "media_id": 0, "share_link": null, "title": "title"},
   "readyToStream": true,
   "readyToStreamAt": "2014-01-02T02:20:00Z",
