@@ -114,9 +114,9 @@ impl Delivery {
     }
 
     /// The URL of `image_id` resized on the fly with [flexible
-    /// variant](https://developers.cloudflare.com/images/transform-images/flexible-variants/)
-    /// options. Flexible variants must be enabled for the account, and don't work for images that
-    /// require signed URLs unless the URL is signed.
+    /// variant](https://developers.cloudflare.com/images/optimization/hosted-images/enable-flexible-variants/)
+    /// options. Flexible variants must be enabled for the account. Cloudflare doesn't support them
+    /// for images that require signed URLs.
     ///
     /// ```
     /// use cf_images::{AccountHash, Delivery, Fit, FlexibleVariant};
@@ -168,6 +168,9 @@ impl FlexibleVariant {
     }
 
     /// Sets an arbitrary option (`key=value`), replacing an earlier value for the same key.
+    ///
+    /// Pass the value unencoded, such as `#ff0000` for `background`: [`Delivery::flexible_url`]
+    /// percent-encodes it, so `%23ff0000` would be encoded twice.
     ///
     /// ```
     /// let v = cf_images::FlexibleVariant::new().option("rotate", 90);

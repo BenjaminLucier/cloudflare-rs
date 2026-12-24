@@ -4,9 +4,10 @@
 //! > supported by Cloudflare, Inc. "Cloudflare" is a trademark of
 //! > Cloudflare, Inc.
 //!
-//! It covers the whole Images REST API (uploads, image management, variants, signing keys, usage
-//! statistics and direct creator uploads) and adds two offline helpers: a [delivery URL
-//! builder](Delivery) and [signed URL generation][`UrlSigner`] for private images.
+//! It covers the Images REST API for hosted images (uploads, image management, variants, signing
+//! keys, usage statistics and direct creator uploads) and adds two offline helpers: a [delivery URL
+//! builder](Delivery) and [signed URL generation][`UrlSigner`] for private images. Account
+//! configuration, batch tokens and Sourcing Kit migrations aren't covered.
 //!
 //! [Cloudflare Images]: https://developers.cloudflare.com/images/
 //!
