@@ -729,6 +729,28 @@ async fn token_request_body_and_secret_response() {
 }
 
 #[tokio::test]
+async fn requested_tokens_last_at_most_24_hours() {
+    let (server, client) = setup().await;
+    mock("POST", &format!("/{UID}/token"))
+        .respond_with(success(json!({"token": "t"})))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let day = Duration::from_secs(86_400);
+    let request = client.videos().create_token(&UID.into());
+
+    request.clone().expires_in(day).send().await.unwrap();
+
+    let err = request
+        .expires_in(day + Duration::from_secs(60))
+        .send()
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::InvalidInput(_)), "{err:?}");
+    assert!(err.to_string().contains("24 hours"), "{err}");
+}
+
+#[tokio::test]
 async fn token_without_options_sends_empty_object() {
     let (server, client) = setup().await;
     mock("POST", &format!("/{UID}/token"))

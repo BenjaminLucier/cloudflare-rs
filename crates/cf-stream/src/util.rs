@@ -56,6 +56,21 @@ pub(crate) fn unix_secs(at: SystemTime, what: &str) -> Result<u64> {
         .map_err(|_| Error::InvalidInput(format!("{what} is before 1970")))
 }
 
+/// The longest time from issuing a playback token to its expiry that Cloudflare allows.
+const MAX_TOKEN_TTL: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// The `exp` value of a playback token issued at `now`. Both times are cut to whole seconds, the
+/// precision of `exp`, so an expiry exactly 24 hours away is valid.
+pub(crate) fn token_expiry(at: SystemTime, now: SystemTime) -> Result<u64> {
+    let exp = unix_secs(at, "expiry")?;
+    if exp > unix_secs(now, "current time")? + MAX_TOKEN_TTL.as_secs() {
+        return Err(Error::InvalidInput(
+            "token expiry must be at most 24 hours from now".into(),
+        ));
+    }
+    Ok(exp)
+}
+
 /// Formats a time as RFC 3339 in UTC with whole seconds, e.g. `2021-09-14T16:00:00Z`.
 pub(crate) fn rfc3339(at: SystemTime, what: &str) -> Result<String> {
     Ok(format!("{}Z", date_time(unix_secs(at, what)?)))
