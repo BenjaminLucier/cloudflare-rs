@@ -12,10 +12,10 @@ fn main() -> cf_stream::Result<()> {
     let delivery = Delivery::new(CustomerCode::new("m033z5x00ks6nunl"))?;
     let video = "ea95132c15732412d22c1476fa83f27a";
 
-    println!("HLS:       {}", delivery.hls(video));
-    println!("DASH:      {}", delivery.dash(video));
-    println!("iframe:    {}", delivery.iframe(video));
-    println!("preview:   {}", delivery.watch(video));
+    println!("HLS:       {}", delivery.hls(video)?);
+    println!("DASH:      {}", delivery.dash(video)?);
+    println!("iframe:    {}", delivery.iframe(video)?);
+    println!("preview:   {}", delivery.watch(video)?);
     println!(
         "thumbnail: {}",
         delivery.thumbnail(
@@ -24,7 +24,7 @@ fn main() -> cf_stream::Result<()> {
                 .time(Duration::from_secs(12))
                 .height(270)
                 .fit(ThumbnailFit::Crop),
-        )
+        )?
     );
     println!(
         "GIF:       {}",
@@ -34,7 +34,7 @@ fn main() -> cf_stream::Result<()> {
                 .time(Duration::from_secs(30))
                 .duration(Duration::from_secs(4))
                 .fps(10),
-        )
+        )?
     );
     println!(
         "MP4:       {}",

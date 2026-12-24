@@ -64,7 +64,7 @@ fn main() -> cf_stream::Result<()> {
         .sign()?;
 
     let delivery = Delivery::new(CustomerCode::new("m033z5x00ks6nunl"))?;
-    println!("{}", delivery.hls(&token));
+    println!("{}", delivery.hls(&token)?);
     Ok(())
 }
 ```

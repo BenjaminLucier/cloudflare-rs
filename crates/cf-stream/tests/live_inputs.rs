@@ -354,4 +354,13 @@ async fn lifecycle_errors_hide_the_token() {
     let source = std::error::Error::source(&err).unwrap();
     let text = format!("{err} {err:?} {source}");
     assert!(!text.contains("header.claims.signature"), "{text}");
+
+    let err = client
+        .live_inputs()
+        .lifecycle(&delivery, "header.claims.signature\n")
+        .await
+        .unwrap_err();
+    assert!(matches!(err, cf_stream::Error::InvalidInput(_)), "{err:?}");
+    let text = format!("{err} {err:?}");
+    assert!(!text.contains("header.claims.signature"), "{text}");
 }

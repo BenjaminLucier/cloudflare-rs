@@ -192,12 +192,18 @@ pub(crate) fn require_non_empty(kind: &str, value: &str) -> crate::Result<()> {
 }
 
 /// Checks that `value` stays one segment of a URL path. `url` drops the segments `.` and `..`, and
-/// strips tabs and newlines, so such a value would address a different resource.
+/// strips tabs and newlines, so such a value would address a different resource. `value` may be a
+/// signed token, so the error only shows it when it is `.` or `..`.
 pub(crate) fn require_path_segment(kind: &str, value: &str) -> crate::Result<()> {
     require_non_empty(kind, value)?;
-    if matches!(value, "." | "..") || value.contains(['\t', '\n', '\r']) {
+    if matches!(value, "." | "..") {
         return Err(crate::Error::InvalidInput(format!(
             "{kind} can't be used in a URL path: {value:?}"
+        )));
+    }
+    if value.contains(['\t', '\n', '\r']) {
+        return Err(crate::Error::InvalidInput(format!(
+            "{kind} can't be used in a URL path: it contains a tab or line break"
         )));
     }
     Ok(())

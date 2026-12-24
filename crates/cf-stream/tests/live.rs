@@ -388,7 +388,7 @@ async fn video_lifecycle() -> Result<()> {
     assert!(err.is_unauthorized(), "{err:?}");
 
     let http = cf_stream::reqwest::Client::new();
-    let unsigned = http.get(delivery.hls(&id)).send().await?;
+    let unsigned = http.get(delivery.hls(&id)?).send().await?;
     assert!(!unsigned.status().is_success(), "served without a token");
 
     let token = client
@@ -398,7 +398,7 @@ async fn video_lifecycle() -> Result<()> {
         .send()
         .await?;
     let token = secrecy::ExposeSecret::expose_secret(&token);
-    let response = http.get(delivery.hls(token)).send().await?;
+    let response = http.get(delivery.hls(token)?).send().await?;
     assert!(response.status().is_success(), "{}", response.status());
     let lifecycle = client.live_inputs().lifecycle(&delivery, token).await?;
     assert_eq!(lifecycle.is_input, Some(false));
@@ -414,7 +414,7 @@ async fn video_lifecycle() -> Result<()> {
             .token(id.as_str())
             .expires_in(Duration::from_secs(300))
             .sign()?;
-        let response = http.get(delivery.hls(&token)).send().await?;
+        let response = http.get(delivery.hls(&token)?).send().await?;
         assert!(response.status().is_success(), "{}", response.status());
     }
 

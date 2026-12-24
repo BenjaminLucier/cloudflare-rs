@@ -16,12 +16,16 @@ use crate::types::CustomerCode;
 
 /// Builds playback, thumbnail and download URLs for one account.
 ///
+/// Every method takes an ID or a signed token, and returns [`Error::InvalidInput`] for one that
+/// can't be part of a URL: empty, `.` or `..`, or with a tab or line break. The error names a `.`
+/// or `..`, but never shows any other value, because a signed token is a credential.
+///
 /// ```
 /// use cf_stream::{CustomerCode, Delivery};
 ///
 /// # fn run() -> cf_stream::Result<()> {
 /// let delivery = Delivery::new(CustomerCode::new("m033z5x00ks6nunl"))?;
-/// let hls = delivery.hls("ea95132c15732412d22c1476fa83f27a");
+/// let hls = delivery.hls("ea95132c15732412d22c1476fa83f27a")?;
 /// assert_eq!(
 ///     hls.as_str(),
 ///     "https://customer-m033z5x00ks6nunl.cloudflarestream.com/ea95132c15732412d22c1476fa83f27a/manifest/video.m3u8"
@@ -74,7 +78,7 @@ impl Delivery {
     /// # fn run() -> cf_stream::Result<()> {
     /// let base = "http://127.0.0.1:8080/".parse().expect("valid URL");
     /// let delivery = cf_stream::Delivery::with_base(base)?;
-    /// assert_eq!(delivery.watch("abc").as_str(), "http://127.0.0.1:8080/abc/watch");
+    /// assert_eq!(delivery.watch("abc")?.as_str(), "http://127.0.0.1:8080/abc/watch");
     /// # Ok(()) }
     /// ```
     pub fn with_base(mut base: Url) -> Result<Self> {
@@ -98,52 +102,68 @@ impl Delivery {
 
     /// The HLS manifest (`{id}/manifest/video.m3u8`).
     ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`] if the ID or token can't be part of a URL: see [`Delivery`].
+    ///
     /// ```
     /// # fn run() -> cf_stream::Result<()> {
     /// let delivery = cf_stream::Delivery::new(cf_stream::CustomerCode::new("code"))?;
-    /// assert!(delivery.hls("uid").as_str().ends_with("/uid/manifest/video.m3u8"));
+    /// assert!(delivery.hls("uid")?.as_str().ends_with("/uid/manifest/video.m3u8"));
     /// # Ok(()) }
     /// ```
-    pub fn hls(&self, id_or_token: impl AsRef<str>) -> Url {
+    pub fn hls(&self, id_or_token: impl AsRef<str>) -> Result<Url> {
         self.build(id_or_token.as_ref(), &["manifest", "video.m3u8"])
     }
 
     /// The DASH manifest (`{id}/manifest/video.mpd`).
     ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`] if the ID or token can't be part of a URL: see [`Delivery`].
+    ///
     /// ```
     /// # fn run() -> cf_stream::Result<()> {
     /// let delivery = cf_stream::Delivery::new(cf_stream::CustomerCode::new("code"))?;
-    /// assert!(delivery.dash("uid").as_str().ends_with("/uid/manifest/video.mpd"));
+    /// assert!(delivery.dash("uid")?.as_str().ends_with("/uid/manifest/video.mpd"));
     /// # Ok(()) }
     /// ```
-    pub fn dash(&self, id_or_token: impl AsRef<str>) -> Url {
+    pub fn dash(&self, id_or_token: impl AsRef<str>) -> Result<Url> {
         self.build(id_or_token.as_ref(), &["manifest", "video.mpd"])
     }
 
     /// The Stream Player embed URL (`{id}/iframe`), for an `<iframe>`. Player options such as
     /// `autoplay` or `muted` can be appended as query parameters.
     ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`] if the ID or token can't be part of a URL: see [`Delivery`].
+    ///
     /// ```
     /// # fn run() -> cf_stream::Result<()> {
     /// let delivery = cf_stream::Delivery::new(cf_stream::CustomerCode::new("code"))?;
-    /// let mut url = delivery.iframe("uid");
+    /// let mut url = delivery.iframe("uid")?;
     /// url.query_pairs_mut().append_pair("muted", "true");
     /// assert!(url.as_str().ends_with("/uid/iframe?muted=true"));
     /// # Ok(()) }
     /// ```
-    pub fn iframe(&self, id_or_token: impl AsRef<str>) -> Url {
+    pub fn iframe(&self, id_or_token: impl AsRef<str>) -> Result<Url> {
         self.build(id_or_token.as_ref(), &["iframe"])
     }
 
     /// The preview page (`{id}/watch`).
     ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`] if the ID or token can't be part of a URL: see [`Delivery`].
+    ///
     /// ```
     /// # fn run() -> cf_stream::Result<()> {
     /// let delivery = cf_stream::Delivery::new(cf_stream::CustomerCode::new("code"))?;
-    /// assert!(delivery.watch("uid").as_str().ends_with("/uid/watch"));
+    /// assert!(delivery.watch("uid")?.as_str().ends_with("/uid/watch"));
     /// # Ok(()) }
     /// ```
-    pub fn watch(&self, id_or_token: impl AsRef<str>) -> Url {
+    pub fn watch(&self, id_or_token: impl AsRef<str>) -> Result<Url> {
         self.build(id_or_token.as_ref(), &["watch"])
     }
 
@@ -152,17 +172,25 @@ impl Delivery {
     /// web player can poll it directly. Fetch it with
     /// [`LiveInputs::lifecycle`](crate::LiveInputs::lifecycle).
     ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`] if the ID or token can't be part of a URL: see [`Delivery`].
+    ///
     /// ```
     /// # fn run() -> cf_stream::Result<()> {
     /// let delivery = cf_stream::Delivery::new(cf_stream::CustomerCode::new("code"))?;
-    /// assert!(delivery.lifecycle("input-id").as_str().ends_with("/input-id/lifecycle"));
+    /// assert!(delivery.lifecycle("input-id")?.as_str().ends_with("/input-id/lifecycle"));
     /// # Ok(()) }
     /// ```
-    pub fn lifecycle(&self, id_or_token: impl AsRef<str>) -> Url {
+    pub fn lifecycle(&self, id_or_token: impl AsRef<str>) -> Result<Url> {
         self.build(id_or_token.as_ref(), &["lifecycle"])
     }
 
     /// A JPEG thumbnail (`{id}/thumbnails/thumbnail.jpg`).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`] if the ID or token can't be part of a URL: see [`Delivery`].
     ///
     /// ```
     /// use std::time::Duration;
@@ -173,18 +201,26 @@ impl Delivery {
     /// let url = delivery.thumbnail(
     ///     "uid",
     ///     &ThumbnailOptions::new().time(Duration::from_secs(12)).height(270).fit(ThumbnailFit::Crop),
-    /// );
+    /// )?;
     /// assert!(url.as_str().ends_with("/uid/thumbnails/thumbnail.jpg?time=12s&height=270&fit=crop"));
     /// # Ok(()) }
     /// ```
-    pub fn thumbnail(&self, id_or_token: impl AsRef<str>, options: &ThumbnailOptions) -> Url {
-        let mut url = self.build(id_or_token.as_ref(), &["thumbnails", "thumbnail.jpg"]);
+    pub fn thumbnail(
+        &self,
+        id_or_token: impl AsRef<str>,
+        options: &ThumbnailOptions,
+    ) -> Result<Url> {
+        let mut url = self.build(id_or_token.as_ref(), &["thumbnails", "thumbnail.jpg"])?;
         options.apply(&mut url, false);
-        url
+        Ok(url)
     }
 
     /// An animated GIF thumbnail (`{id}/thumbnails/thumbnail.gif`), using the options'
     /// [`duration`](ThumbnailOptions::duration) and [`fps`](ThumbnailOptions::fps).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`] if the ID or token can't be part of a URL: see [`Delivery`].
     ///
     /// ```
     /// use std::time::Duration;
@@ -195,7 +231,7 @@ impl Delivery {
     /// let url = delivery.animated_thumbnail(
     ///     "uid",
     ///     &ThumbnailOptions::new().time(Duration::from_millis(1500)).duration(Duration::from_secs(4)).fps(10),
-    /// );
+    /// )?;
     /// assert!(url.as_str().ends_with("/uid/thumbnails/thumbnail.gif?time=1.5s&duration=4s&fps=10"));
     /// # Ok(()) }
     /// ```
@@ -203,10 +239,10 @@ impl Delivery {
         &self,
         id_or_token: impl AsRef<str>,
         options: &ThumbnailOptions,
-    ) -> Url {
-        let mut url = self.build(id_or_token.as_ref(), &["thumbnails", "thumbnail.gif"]);
+    ) -> Result<Url> {
+        let mut url = self.build(id_or_token.as_ref(), &["thumbnails", "thumbnail.gif"])?;
         options.apply(&mut url, true);
-        url
+        Ok(url)
     }
 
     /// A download (`{id}/downloads/default.mp4` or `.../audio.m4a`). Create the rendition first
@@ -215,8 +251,9 @@ impl Delivery {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] if `filename` is empty, longer than 120 characters, or contains
-    /// anything but ASCII letters, digits, `-` and `_`.
+    /// [`Error::InvalidInput`] if the ID or token can't be part of a URL (see [`Delivery`]), or if
+    /// `filename` is empty, longer than 120 characters, or contains anything but ASCII letters,
+    /// digits, `-` and `_`.
     ///
     /// ```
     /// use cf_stream::{CustomerCode, Delivery, DownloadType};
@@ -237,7 +274,7 @@ impl Delivery {
             DownloadType::Default => "default.mp4",
             DownloadType::Audio => "audio.m4a",
         };
-        let mut url = self.build(id_or_token.as_ref(), &["downloads", file]);
+        let mut url = self.build(id_or_token.as_ref(), &["downloads", file])?;
         if let Some(name) = filename {
             let valid = !name.is_empty()
                 && name.len() <= 120
@@ -254,13 +291,14 @@ impl Delivery {
         Ok(url)
     }
 
-    fn build(&self, id: &str, rest: &[&str]) -> Url {
+    fn build(&self, id: &str, rest: &[&str]) -> Result<Url> {
+        crate::types::require_path_segment("video ID, live input ID or token", id)?;
         let mut url = self.base.clone();
         // `base` is always an http(s) URL, so it can be a base.
         if let Ok(mut path) = url.path_segments_mut() {
             path.pop_if_empty().push(id).extend(rest);
         }
-        url
+        Ok(url)
     }
 }
 
@@ -435,7 +473,7 @@ mod tests {
 
     #[test]
     fn ids_are_one_encoded_segment() {
-        let url = delivery().watch("a/b c");
+        let url = delivery().watch("a/b c").unwrap();
         assert_eq!(
             url.as_str(),
             "https://customer-abc123.cloudflarestream.com/a%2Fb%20c/watch"
@@ -443,10 +481,60 @@ mod tests {
     }
 
     #[test]
+    fn ids_that_cannot_be_a_path_segment_are_errors() {
+        let d = delivery();
+        let options = ThumbnailOptions::new();
+        for id in ["", ".", "..", "a\tb", "a\nb", "a\r"] {
+            for result in [
+                d.hls(id),
+                d.dash(id),
+                d.iframe(id),
+                d.watch(id),
+                d.lifecycle(id),
+                d.thumbnail(id, &options),
+                d.animated_thumbnail(id, &options),
+                d.download(id, DownloadType::Default, None),
+            ] {
+                assert!(
+                    matches!(result, Err(Error::InvalidInput(_))),
+                    "{id:?}: {result:?}"
+                );
+            }
+        }
+        let err = d.hls("..").unwrap_err().to_string();
+        assert!(err.contains(r#""..""#), "{err}");
+    }
+
+    #[test]
+    fn errors_hide_the_token() {
+        let err = delivery().hls("header.claims.signature\n").unwrap_err();
+        let text = format!("{err} {err:?}");
+        assert!(text.contains("line break"), "{text}");
+        assert!(!text.contains("claims"), "{text}");
+    }
+
+    #[test]
+    fn other_special_characters_are_encoded() {
+        for (id, segment) in [
+            ("%2e%2e", "%252e%252e"),
+            ("a\\b", "a%5Cb"),
+            ("a?b", "a%3Fb"),
+            ("a#b", "a%23b"),
+            (" a ", "%20a%20"),
+            ("...", "..."),
+        ] {
+            assert_eq!(
+                delivery().watch(id).unwrap().path(),
+                format!("/{segment}/watch")
+            );
+        }
+    }
+
+    #[test]
     fn signed_tokens_work_as_ids() {
         let token = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ1aWQifQ.c2ln-_";
         assert_eq!(
-            delivery().hls(token).as_str(),
+            delivery().hls(token).unwrap().as_str(),
             format!("https://customer-abc123.cloudflarestream.com/{token}/manifest/video.m3u8")
         );
     }
@@ -457,7 +545,13 @@ mod tests {
             .duration(Duration::from_secs(2))
             .fps(4)
             .fit(ThumbnailFit::Unknown);
-        assert!(delivery().thumbnail("u", &options).query().is_none());
+        assert!(
+            delivery()
+                .thumbnail("u", &options)
+                .unwrap()
+                .query()
+                .is_none()
+        );
     }
 
     #[test]
@@ -487,7 +581,10 @@ mod tests {
     #[test]
     fn custom_base() {
         let d = Delivery::with_base("http://localhost:1/prefix".parse().unwrap()).unwrap();
-        assert_eq!(d.iframe("u").as_str(), "http://localhost:1/prefix/u/iframe");
+        assert_eq!(
+            d.iframe("u").unwrap().as_str(),
+            "http://localhost:1/prefix/u/iframe"
+        );
         assert!(Delivery::with_base("mailto:a@b".parse().unwrap()).is_err());
     }
 }
