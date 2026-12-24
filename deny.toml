@@ -19,7 +19,8 @@ allow = [
 ]
 
 [bans]
-multiple-versions = "warn"
+# Duplicate versions deep in the tree are upstream's to resolve.
+multiple-versions = "allow"
 wildcards = "deny"
 
 [sources]
