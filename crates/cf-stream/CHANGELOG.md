@@ -6,6 +6,23 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.4](https://github.com/BenjaminLucier/cloudflare-rs/compare/cf-stream-v0.1.3...cf-stream-v0.1.4) - 2026-12-24
+
+### Fixed
+
+- *(cf-stream)* report a failed envelope whatever its shape ([#56](https://github.com/BenjaminLucier/cloudflare-rs/pull/56))
+- *(cf-stream)* report out-of-range expiries and durations without a panic ([#52](https://github.com/BenjaminLucier/cloudflare-rs/pull/52))
+- *(cf-stream)* hide playback tokens in lifecycle errors and spans ([#49](https://github.com/BenjaminLucier/cloudflare-rs/pull/49))
+- *(cf-stream)* keep secrets out of decode errors ([#46](https://github.com/BenjaminLucier/cloudflare-rs/pull/46))
+- *(cf-stream)* reject identifiers that would change the request path ([#44](https://github.com/BenjaminLucier/cloudflare-rs/pull/44))
+- *(cf-stream)* keep sub-second precision in video list bounds ([#41](https://github.com/BenjaminLucier/cloudflare-rs/pull/41))
+
+### Other
+
+- *(cf-stream)* add property tests for signing, webhooks and encoding ([#61](https://github.com/BenjaminLucier/cloudflare-rs/pull/61))
+- *(cf-stream)* state token, tus chunk and idempotency key limits ([#59](https://github.com/BenjaminLucier/cloudflare-rs/pull/59))
+- *(cf-stream)* give lint reasons and wrap long attributes ([#58](https://github.com/BenjaminLucier/cloudflare-rs/pull/58))
+
 ## [0.1.3](https://github.com/BenjaminLucier/cloudflare-rs/compare/cf-stream-v0.1.2...cf-stream-v0.1.3) - 2026-12-20
 
 ### Fixed

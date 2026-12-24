@@ -6,6 +6,23 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.3](https://github.com/BenjaminLucier/cloudflare-rs/compare/cf-images-v0.1.2...cf-images-v0.1.3) - 2026-12-24
+
+### Fixed
+
+- *(images)* reject non-http schemes in custom delivery domains ([#60](https://github.com/BenjaminLucier/cloudflare-rs/pull/60))
+- *(images)* return an error instead of panicking on a huge expiry ([#50](https://github.com/BenjaminLucier/cloudflare-rs/pull/50))
+- *(images)* report a failed envelope whatever its shape ([#48](https://github.com/BenjaminLucier/cloudflare-rs/pull/48))
+- *(images)* reject IDs that a URL path can't carry ([#43](https://github.com/BenjaminLucier/cloudflare-rs/pull/43))
+- *(images)* keep signing key values out of decode errors ([#42](https://github.com/BenjaminLucier/cloudflare-rs/pull/42))
+
+### Other
+
+- *(images)* drop the unused url dependency ([#62](https://github.com/BenjaminLucier/cloudflare-rs/pull/62))
+- *(images)* cover signed URL encoding and the expiry calendar ([#57](https://github.com/BenjaminLucier/cloudflare-rs/pull/57))
+- *(images)* correct flexible variant and API coverage claims ([#55](https://github.com/BenjaminLucier/cloudflare-rs/pull/55))
+- *(images)* give lint reasons and wrap long attributes ([#51](https://github.com/BenjaminLucier/cloudflare-rs/pull/51))
+
 ## [0.1.2](https://github.com/BenjaminLucier/cloudflare-rs/compare/cf-images-v0.1.1...cf-images-v0.1.2) - 2026-12-20
 
 ### Fixed
