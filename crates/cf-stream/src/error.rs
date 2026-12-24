@@ -52,7 +52,8 @@ pub enum Error {
     #[error("failed to decode Cloudflare response (body: {body:?})")]
     #[non_exhaustive]
     Decode {
-        /// The first bytes of the response body (truncated, lossy UTF-8).
+        /// The first bytes of the response body (truncated, lossy UTF-8), or `[REDACTED]` if the
+        /// response holds secrets.
         body: String,
         /// The underlying deserialization error.
         #[source]
@@ -158,6 +159,26 @@ impl Error {
     pub(crate) fn decode(body: &[u8], source: impl Into<BoxError>) -> Self {
         Self::Decode {
             body: snippet(body),
+            source: source.into(),
+        }
+    }
+
+    /// Removes the response body, and any value quoted from it, from a decode error.
+    pub(crate) fn redact(self) -> Self {
+        let Self::Decode { source, .. } = self else {
+            return self;
+        };
+        let source = match source.downcast_ref::<serde_json::Error>() {
+            Some(e) => format!(
+                "{:?} error at line {} column {}",
+                e.classify(),
+                e.line(),
+                e.column()
+            ),
+            None => "unexpected `result`".to_owned(),
+        };
+        Self::Decode {
+            body: "[REDACTED]".to_owned(),
             source: source.into(),
         }
     }

@@ -105,7 +105,10 @@ impl<'a> Webhooks<'a> {
     /// # Ok(()) }
     /// ```
     pub async fn get(&self) -> Result<Webhook> {
-        self.client.inner.json(ApiRequest::get(["webhook"])).await
+        self.client
+            .inner
+            .secret_json(ApiRequest::get(["webhook"]))
+            .await
     }
 
     /// Subscribes `url` to notifications, replacing any existing subscription (an account has one).
@@ -127,7 +130,7 @@ impl<'a> Webhooks<'a> {
     pub async fn set(&self, url: Url) -> Result<Webhook> {
         let request = ApiRequest::new(Method::PUT, ["webhook"])
             .json(json!({ "notificationUrl": url.as_str() }));
-        self.client.inner.json(request).await
+        self.client.inner.secret_json(request).await
     }
 
     /// Removes the webhook subscription.

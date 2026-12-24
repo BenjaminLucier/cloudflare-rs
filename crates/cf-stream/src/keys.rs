@@ -106,7 +106,7 @@ impl<'a> SigningKeys<'a> {
     /// ```
     pub async fn create(&self) -> Result<SigningKey> {
         let request = ApiRequest::new(Method::POST, ["keys"]);
-        self.client.inner.json(request).await
+        self.client.inner.secret_json(request).await
     }
 
     /// Lists the account's signing keys.
