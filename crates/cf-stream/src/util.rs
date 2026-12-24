@@ -29,8 +29,8 @@ pub(crate) enum Patch<T> {
     Clear,
 }
 
-/// An expiry captured by a builder: a time, or `None` for one past the end of `SystemTime`, which is
-/// reported when the request is sent or the token signed.
+/// An expiry captured by a builder: a time, or `None` for one past the end of `SystemTime`, which
+/// is reported when the request is sent or the token signed.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Expiry(Option<SystemTime>);
 
