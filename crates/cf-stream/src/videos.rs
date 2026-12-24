@@ -834,7 +834,8 @@ impl UpdatePublicDetails {
     /// Sets the link the player offers to copy, usually the page that embeds the video.
     ///
     /// ```
-    /// let details = cf_stream::UpdatePublicDetails::new().share_link("https://example.com/keynote");
+    /// let details = cf_stream::UpdatePublicDetails::new()
+    ///     .share_link("https://example.com/keynote");
     /// ```
     #[must_use]
     pub fn share_link(mut self, share_link: impl Into<String>) -> Self {
@@ -1566,8 +1567,8 @@ impl UploadRequest<'_> {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] if the content type or encoding mode is invalid; otherwise as for any
-    /// API call.
+    /// [`Error::InvalidInput`] if the content type or encoding mode is invalid; otherwise as for
+    /// any API call.
     ///
     /// ```no_run
     /// # async fn run(client: cf_stream::Client) -> cf_stream::Result<()> {
