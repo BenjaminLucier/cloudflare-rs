@@ -8,7 +8,7 @@ use secrecy::SecretString;
 use serde::Deserialize;
 
 use crate::client::Client;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::transport::ApiRequest;
 use crate::types::SigningKeyName;
 
@@ -65,6 +65,16 @@ impl<'a> SigningKeys<'a> {
         Self { client }
     }
 
+    async fn send(&self, request: ApiRequest) -> Result<Vec<SigningKey>> {
+        let list: KeyList = self
+            .client
+            .inner
+            .json(request)
+            .await
+            .map_err(Error::redact_body)?;
+        Ok(list.keys)
+    }
+
     /// Lists the account's signing keys.
     ///
     /// `GET /accounts/{account_id}/images/v1/keys`
@@ -81,12 +91,7 @@ impl<'a> SigningKeys<'a> {
     /// # Ok(()) }
     /// ```
     pub async fn list(&self) -> Result<Vec<SigningKey>> {
-        let list: KeyList = self
-            .client
-            .inner
-            .json(ApiRequest::get(["v1", "keys"]))
-            .await?;
-        Ok(list.keys)
+        self.send(ApiRequest::get(["v1", "keys"])).await
     }
 
     /// Creates a signing key (or rotates it, if one with this name exists). Returns all of the
@@ -105,8 +110,7 @@ impl<'a> SigningKeys<'a> {
     /// ```
     pub async fn create(&self, name: &SigningKeyName) -> Result<Vec<SigningKey>> {
         let request = ApiRequest::new(Method::PUT, ["v1", "keys", name.as_str()]);
-        let list: KeyList = self.client.inner.json(request).await?;
-        Ok(list.keys)
+        self.send(request).await
     }
 
     /// Deletes a signing key. Returns the remaining keys.
@@ -124,7 +128,6 @@ impl<'a> SigningKeys<'a> {
     /// ```
     pub async fn delete(&self, name: &SigningKeyName) -> Result<Vec<SigningKey>> {
         let request = ApiRequest::new(Method::DELETE, ["v1", "keys", name.as_str()]);
-        let list: KeyList = self.client.inner.json(request).await?;
-        Ok(list.keys)
+        self.send(request).await
     }
 }

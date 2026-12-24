@@ -52,7 +52,8 @@ pub enum Error {
     #[error("failed to decode Cloudflare response (body: {body:?})")]
     #[non_exhaustive]
     Decode {
-        /// The first bytes of the response body (truncated, lossy UTF-8).
+        /// The first bytes of the response body (truncated, lossy UTF-8), or `[REDACTED]` for
+        /// the signing key endpoints, whose responses contain key values.
         body: String,
         /// The underlying deserialization error.
         #[source]
@@ -159,6 +160,19 @@ impl Error {
         Self::Decode {
             body: snippet(body),
             source: source.into(),
+        }
+    }
+
+    /// Drops everything taken from the response body, for responses that carry secrets. Serde's
+    /// messages can quote the body too, so the source goes with it.
+    pub(crate) fn redact_body(self) -> Self {
+        match self {
+            Self::Decode { .. } => Self::Decode {
+                body: "[REDACTED]".to_owned(),
+                source: "unexpected response shape (details withheld: they may contain secrets)"
+                    .into(),
+            },
+            other => other,
         }
     }
 }
