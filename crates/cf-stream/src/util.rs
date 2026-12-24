@@ -250,6 +250,34 @@ mod tests {
         }
     }
 
+    proptest::proptest! {
+        #[test]
+        fn times_round_trip(secs in 0..253_402_300_800_i64) {
+            let at = UNIX_EPOCH + Duration::from_secs(secs.cast_unsigned());
+            let text = rfc3339(at, "t").unwrap();
+            proptest::prop_assert_eq!(parse_rfc3339_utc(&text), Some((secs, 0, 0)));
+        }
+
+        #[test]
+        fn next_microsecond_is_one_later(secs in 0..253_402_300_799_i64, micros in 0..1_000_000_u32) {
+            let at = UNIX_EPOCH + Duration::from_secs(secs.cast_unsigned());
+            let text = rfc3339(at, "t").unwrap().replace('Z', &format!(".{micros:06}Z"));
+            let (next_secs, next_nanos, digits) =
+                parse_rfc3339_utc(&next_microsecond(&text).unwrap()).unwrap();
+            let micros_of = |secs: i64, micros: u32| secs * 1_000_000 + i64::from(micros);
+            proptest::prop_assert_eq!(digits, 6);
+            proptest::prop_assert_eq!(
+                micros_of(next_secs, next_nanos / 1_000),
+                micros_of(secs, micros) + 1
+            );
+        }
+
+        #[test]
+        fn time_parser_never_panics(text in "[0-9TtZz:.+-]{0,40}") {
+            let _ = next_microsecond(&text);
+        }
+    }
+
     #[test]
     fn days_round_trip() {
         for days in [-719_468, -1, 0, 1, 11_016, 19_723, 2_932_896] {

@@ -146,6 +146,25 @@ async fn default_client_sends_user_agent() {
     client.videos().storage_usage().send().await.unwrap();
 }
 
+#[tokio::test]
+async fn redirects_to_another_host_drop_the_token() {
+    let (server, client) = setup().await;
+    let other = MockServer::start().await;
+    mock("GET", "/storage-usage")
+        .respond_with(
+            ResponseTemplate::new(307).insert_header("location", format!("{}/x", other.uri())),
+        )
+        .mount(&server)
+        .await;
+    Mock::given(path("/x"))
+        .respond_with(success(json!({})))
+        .mount(&other)
+        .await;
+    client.videos().storage_usage().send().await.unwrap();
+    let request = only_request(&other).await;
+    assert!(!request.headers.contains_key("authorization"));
+}
+
 #[test]
 fn invalid_base_url() {
     let err = Client::builder("acc", "tok")

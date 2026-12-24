@@ -552,6 +552,26 @@ mod tests {
         );
     }
 
+    proptest::proptest! {
+        #[test]
+        fn metadata_survives_any_text(name in ".*", origin in ".*") {
+            let client = Client::new("acc", "tok").unwrap();
+            let metadata = request(&client)
+                .name(&name)
+                .allowed_origins([&origin])
+                .upload_metadata()
+                .unwrap()
+                .unwrap();
+            proptest::prop_assert!(reqwest::header::HeaderValue::from_str(&metadata).is_ok());
+            let pairs: Vec<(&str, String)> = metadata
+                .split(',')
+                .map(|pair| pair.split_once(' ').unwrap())
+                .map(|(key, value)| (key, decode(value)))
+                .collect();
+            proptest::prop_assert_eq!(pairs, [("name", name), ("allowedorigins", origin)]);
+        }
+    }
+
     #[test]
     fn tus_headers() {
         let mut headers = reqwest::header::HeaderMap::new();
