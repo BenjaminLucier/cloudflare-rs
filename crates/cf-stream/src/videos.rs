@@ -1642,7 +1642,7 @@ impl TokenRequest<'_> {
             );
         }
         let request = ApiRequest::new(Method::POST, [self.id.as_str(), "token"]).json(body.into());
-        let response: TokenResponse = self.client.inner.json(request).await?;
+        let response: TokenResponse = self.client.inner.secret_json(request).await?;
         Ok(response.token)
     }
 }

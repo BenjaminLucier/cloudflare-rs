@@ -549,7 +549,7 @@ impl<'a> LiveInputs<'a> {
     /// ```
     pub async fn get(&self, id: &LiveInputId) -> Result<LiveInput> {
         let request = ApiRequest::get(["live_inputs", id.as_str()]);
-        self.client.inner.json(request).await
+        self.client.inner.secret_json(request).await
     }
 
     /// Starts creating a live input. Call [`send`](CreateLiveInputRequest::send) on the returned
@@ -602,7 +602,7 @@ impl<'a> LiveInputs<'a> {
     pub async fn update(&self, id: &LiveInputId, settings: LiveInputSettings) -> Result<LiveInput> {
         let body = settings.into_json()?;
         let request = ApiRequest::new(Method::PUT, ["live_inputs", id.as_str()]).json(body);
-        self.client.inner.json(request).await
+        self.client.inner.secret_json(request).await
     }
 
     /// Deletes a live input. Its recordings are kept.
@@ -680,7 +680,7 @@ impl<'a> LiveInputs<'a> {
     /// ```
     pub async fn rotate_keys(&self, id: &LiveInputId) -> Result<LiveInput> {
         let request = ApiRequest::new(Method::POST, ["live_inputs", id.as_str(), "rotate_keys"]);
-        self.client.inner.json(request).await
+        self.client.inner.secret_json(request).await
     }
 
     /// Checks whether a live input is broadcasting right now, and which video holds the broadcast.
@@ -780,7 +780,7 @@ impl CreateLiveInputRequest<'_> {
             crate::types::require_non_empty("idempotency key", &key)?;
             request = request.header("idempotency-key", key);
         }
-        self.client.inner.json(request).await
+        self.client.inner.secret_json(request).await
     }
 }
 
@@ -807,7 +807,7 @@ impl<'a> LiveOutputs<'a> {
     /// ```
     pub async fn list(&self, input: &LiveInputId) -> Result<Vec<Output>> {
         let request = ApiRequest::get(["live_inputs", input.as_str(), "outputs"]);
-        let list: Option<Vec<Output>> = self.client.inner.json(request).await?;
+        let list: Option<Vec<Output>> = self.client.inner.secret_json(request).await?;
         Ok(list.unwrap_or_default())
     }
 
@@ -847,7 +847,7 @@ impl<'a> LiveOutputs<'a> {
         let body = json!({ "url": url, "streamKey": stream_key.expose_secret() });
         let request =
             ApiRequest::new(Method::POST, ["live_inputs", input.as_str(), "outputs"]).json(body);
-        self.client.inner.json(request).await
+        self.client.inner.secret_json(request).await
     }
 
     /// Enables or disables an output.
@@ -877,7 +877,7 @@ impl<'a> LiveOutputs<'a> {
             ["live_inputs", input.as_str(), "outputs", output.as_str()],
         )
         .json(json!({ "enabled": enabled }));
-        self.client.inner.json(request).await
+        self.client.inner.secret_json(request).await
     }
 
     /// Deletes an output.
