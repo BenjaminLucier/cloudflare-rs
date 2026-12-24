@@ -19,7 +19,7 @@ use crate::error::{Error, Result};
 use crate::options::{VideoOptions, video_option_setters};
 use crate::transport::ApiRequest;
 use crate::types::{LiveInputId, VideoId};
-use crate::util::{Metadata, Patch};
+use crate::util::{Expiry, Metadata, Patch};
 use crate::watermarks::Watermark;
 
 /// Video endpoints. Created by [`Client::videos`].
@@ -110,8 +110,7 @@ impl Video {
     /// ```
     pub fn duration(&self) -> Option<Duration> {
         self.duration
-            .filter(|d| d.is_finite() && *d >= 0.0)
-            .map(Duration::from_secs_f64)
+            .and_then(|d| Duration::try_from_secs_f64(d).ok())
     }
 }
 
@@ -1488,7 +1487,7 @@ impl StorageUsageRequest<'_> {
 pub struct TokenRequest<'a> {
     client: &'a Client,
     id: VideoId,
-    expires_at: Option<SystemTime>,
+    expires_at: Option<Expiry>,
     not_before: Option<SystemTime>,
     downloadable: Option<bool>,
     original: Option<bool>,
@@ -1511,7 +1510,7 @@ impl TokenRequest<'_> {
     /// # Ok(()) }
     /// ```
     pub fn expires_at(mut self, at: SystemTime) -> Self {
-        self.expires_at = Some(at);
+        self.expires_at = Some(Expiry::at(at));
         self
     }
 
@@ -1527,8 +1526,9 @@ impl TokenRequest<'_> {
     ///     .await?;
     /// # Ok(()) }
     /// ```
-    pub fn expires_in(self, ttl: Duration) -> Self {
-        self.expires_at(SystemTime::now() + ttl)
+    pub fn expires_in(mut self, ttl: Duration) -> Self {
+        self.expires_at = Some(Expiry::after(ttl));
+        self
     }
 
     /// The token isn't valid before this time (the API default is one hour ago).
@@ -1606,7 +1606,7 @@ impl TokenRequest<'_> {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] if the video ID is empty, a time is before 1970, or there are too
+    /// [`Error::InvalidInput`] if the video ID is empty, a time is out of range, or there are too
     /// many or empty access rules; otherwise as for any API call.
     ///
     /// ```no_run
@@ -1621,7 +1621,10 @@ impl TokenRequest<'_> {
     pub async fn send(self) -> Result<SecretString> {
         let mut body = Map::new();
         if let Some(at) = self.expires_at {
-            body.insert("exp".into(), crate::util::unix_secs(at, "expiry")?.into());
+            body.insert(
+                "exp".into(),
+                crate::util::unix_secs(at.time()?, "expiry")?.into(),
+            );
         }
         if let Some(at) = self.not_before {
             body.insert(

@@ -676,3 +676,23 @@ async fn path_segments_are_encoded() {
         .await;
     client.videos().get(&"a/b".into()).await.unwrap();
 }
+
+#[test]
+fn video_duration_out_of_range_is_none() {
+    let video: Video = serde_json::from_str(r#"{"duration": 1e300}"#).unwrap();
+    assert_eq!(video.duration(), None);
+}
+
+#[tokio::test]
+async fn overflowing_token_expiry_is_an_error() {
+    let (server, client) = setup().await;
+    let err = client
+        .videos()
+        .create_token(&UID.into())
+        .expires_in(Duration::MAX)
+        .send()
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::InvalidInput(_)), "{err:?}");
+    assert_no_requests(&server).await;
+}

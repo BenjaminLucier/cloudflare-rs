@@ -20,6 +20,7 @@ use crate::access::AccessRule;
 use crate::error::{Error, Result};
 use crate::keys::SigningKey;
 use crate::types::SigningKeyId;
+use crate::util::Expiry;
 
 /// Signs playback tokens locally with a Stream signing key, without an API call per token. Its
 /// `Debug` output never contains the key.
@@ -171,7 +172,7 @@ const DEFAULT_TTL: Duration = Duration::from_secs(3600);
 pub struct TokenBuilder<'a> {
     signer: &'a TokenSigner,
     subject: String,
-    expires_at: Option<SystemTime>,
+    expires_at: Option<Expiry>,
     not_before: Option<SystemTime>,
     downloadable: Option<bool>,
     access_rules: Vec<AccessRule>,
@@ -191,7 +192,7 @@ impl TokenBuilder<'_> {
     /// # Ok(()) }
     /// ```
     pub fn expires_at(mut self, at: SystemTime) -> Self {
-        self.expires_at = Some(at);
+        self.expires_at = Some(Expiry::at(at));
         self
     }
 
@@ -205,8 +206,9 @@ impl TokenBuilder<'_> {
     ///     .sign()?;
     /// # Ok(()) }
     /// ```
-    pub fn expires_in(self, ttl: Duration) -> Self {
-        self.expires_at(SystemTime::now() + ttl)
+    pub fn expires_in(mut self, ttl: Duration) -> Self {
+        self.expires_at = Some(Expiry::after(ttl));
+        self
     }
 
     /// The token isn't valid before this time.
@@ -257,7 +259,7 @@ impl TokenBuilder<'_> {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] if the subject is empty, a time is before 1970, the token would
+    /// [`Error::InvalidInput`] if the subject is empty, a time is out of range, the token would
     /// expire before it becomes valid, or the access rules are invalid.
     ///
     /// ```no_run
@@ -271,7 +273,8 @@ impl TokenBuilder<'_> {
 
     fn sign_at(&self, now: SystemTime) -> Result<String> {
         crate::types::require_non_empty("token subject", &self.subject)?;
-        let exp = crate::util::unix_secs(self.expires_at.unwrap_or(now + DEFAULT_TTL), "expiry")?;
+        let expires_at = self.expires_at.unwrap_or(Expiry::at(now + DEFAULT_TTL));
+        let exp = crate::util::unix_secs(expires_at.time()?, "expiry")?;
         let mut claims = Map::new();
         claims.insert("sub".into(), self.subject.clone().into());
         claims.insert("kid".into(), self.signer.key_id.as_str().into());
@@ -470,6 +473,17 @@ mod tests {
             six = six.access_rule(AccessRule::any(AccessAction::Allow));
         }
         assert!(six.sign().is_err());
+    }
+
+    #[test]
+    fn overflowing_expiry_is_an_error() {
+        let signer = TokenSigner::new("kid", PKCS1_B64).unwrap();
+        let err = signer
+            .token("uid")
+            .expires_in(Duration::MAX)
+            .sign()
+            .unwrap_err();
+        assert!(matches!(err, Error::InvalidInput(_)), "{err}");
     }
 
     #[test]

@@ -178,3 +178,17 @@ async fn tus_errors_and_validation() {
     assert!(matches!(err, Error::InvalidInput(_)));
     assert_no_requests(&server).await;
 }
+
+#[tokio::test]
+async fn overflowing_upload_expiry_is_an_error() {
+    let (server, client) = setup().await;
+    let err = client
+        .direct_uploads()
+        .create(60)
+        .expires_in(std::time::Duration::MAX)
+        .send()
+        .await
+        .unwrap_err();
+    assert!(matches!(err, cf_stream::Error::InvalidInput(_)), "{err:?}");
+    assert_no_requests(&server).await;
+}
