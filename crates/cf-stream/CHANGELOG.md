@@ -6,6 +6,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.5](https://github.com/BenjaminLucier/cloudflare-rs/compare/cf-stream-v0.1.4...cf-stream-v0.1.5) - 2026-12-24
+
+### Fixed
+
+- *(cf-stream)* hide upload and live output URLs in Debug output ([#66](https://github.com/BenjaminLucier/cloudflare-rs/pull/66))
+
 ## [0.1.4](https://github.com/BenjaminLucier/cloudflare-rs/compare/cf-stream-v0.1.3...cf-stream-v0.1.4) - 2026-12-24
 
 ### Fixed

@@ -6,6 +6,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.4](https://github.com/BenjaminLucier/cloudflare-rs/compare/cf-images-v0.1.3...cf-images-v0.1.4) - 2026-12-24
+
+### Fixed
+
+- *(images)* hide upload URLs in Debug output ([#65](https://github.com/BenjaminLucier/cloudflare-rs/pull/65))
+
 ## [0.1.3](https://github.com/BenjaminLucier/cloudflare-rs/compare/cf-images-v0.1.2...cf-images-v0.1.3) - 2026-12-24
 
 ### Fixed
