@@ -744,8 +744,8 @@ impl fmt::Debug for CreateLiveInputRequest<'_> {
 }
 
 impl CreateLiveInputRequest<'_> {
-    /// Sets an `Idempotency-Key` (at most 255 characters), so retrying a request whose response was
-    /// lost doesn't create a second input.
+    /// Sets an `Idempotency-Key` (at most 255 bytes), so retrying a request whose response was lost
+    /// doesn't create a second input. The key expires six hours after the input is created.
     ///
     /// ```no_run
     /// # async fn run(client: cf_stream::Client) -> cf_stream::Result<()> {
