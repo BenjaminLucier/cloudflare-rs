@@ -228,13 +228,14 @@ mod tests {
 
     #[test]
     fn rfc3339_micros_rounds_up() {
+        // Multiples of 100 ns, the resolution of `SystemTime` on Windows.
         let at = |nanos| rfc3339_micros(UNIX_EPOCH + Duration::from_nanos(nanos), "t").unwrap();
         assert_eq!(at(0), "1970-01-01T00:00:00Z");
-        assert_eq!(at(1), "1970-01-01T00:00:00.000001Z");
+        assert_eq!(at(100), "1970-01-01T00:00:00.000001Z");
         assert_eq!(at(736_283_000), "1970-01-01T00:00:00.736283Z");
-        assert_eq!(at(736_283_001), "1970-01-01T00:00:00.736284Z");
-        assert_eq!(at(59_999_999_001), "1970-01-01T00:01:00Z");
-        assert!(rfc3339_micros(UNIX_EPOCH - Duration::from_nanos(1), "t").is_err());
+        assert_eq!(at(736_283_100), "1970-01-01T00:00:00.736284Z");
+        assert_eq!(at(59_999_999_100), "1970-01-01T00:01:00Z");
+        assert!(rfc3339_micros(UNIX_EPOCH - Duration::from_nanos(100), "t").is_err());
     }
 
     #[test]

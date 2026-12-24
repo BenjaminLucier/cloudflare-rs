@@ -283,7 +283,7 @@ async fn list_bounds_keep_sub_second_precision() {
         .videos()
         .list()
         .after(UNIX_EPOCH + Duration::from_millis(1_700_000_000_250))
-        .before(UNIX_EPOCH + Duration::new(1_700_000_001, 1))
+        .before(UNIX_EPOCH + Duration::new(1_700_000_001, 100))
         .send()
         .await
         .unwrap();
