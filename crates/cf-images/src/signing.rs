@@ -1,7 +1,7 @@
 //! Signed delivery URLs for private images (feature `signing`).
 //!
 //! Implements the algorithm from Cloudflare's [serve private
-//! images](https://developers.cloudflare.com/images/manage-images/serve-images/serve-private-images/)
+//! images](https://developers.cloudflare.com/images/optimization/hosted-images/serve-private-images/)
 //! guide:
 //!
 //! 1. set the `exp` query parameter to the expiry as Unix seconds;

@@ -8,16 +8,16 @@
 
 Unofficial async Rust client for the [Cloudflare Images](https://developers.cloudflare.com/images/) API.
 The official [`cloudflare`](https://crates.io/crates/cloudflare) crate has no
-Images endpoints; this crate covers the whole Images API and adds delivery and
-signed URL helpers.
+Images endpoints; this crate covers the API for hosted images and adds delivery
+and signed URL helpers.
 
 > **Unofficial.** This crate is not affiliated with, endorsed by, or supported
 > by Cloudflare, Inc.
 
-- Every Images REST endpoint: upload (bytes, streams, or URL), get, update,
-  delete, list (v2 with metadata filters, plus a paginating `Stream`),
-  download the original, variants, signing keys, usage stats and direct
-  creator uploads.
+- Upload (bytes, streams, or URL), get, update, delete, list (v2 with metadata
+  filters, plus a paginating `Stream`), download the original, variants,
+  signing keys, usage stats and direct creator uploads. Not covered: account
+  configuration, batch tokens and Sourcing Kit migrations.
 - Offline helpers: `imagedelivery.net` and custom-domain delivery URLs,
   flexible variants, and signed URLs for private images.
 - The API token never appears in `Debug` output; responses tolerate new
