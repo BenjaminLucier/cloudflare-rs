@@ -203,7 +203,8 @@ impl ClientBuilder {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] if the account ID is empty or the base URL is invalid;
+    /// [`Error::InvalidInput`] if the account ID is empty or can't be sent in a URL path, or the
+    /// base URL is invalid;
     /// [`Error::Http`] if the HTTP client can't be built.
     ///
     /// ```
@@ -212,7 +213,7 @@ impl ClientBuilder {
     /// # Ok(()) }
     /// ```
     pub fn build(self) -> Result<Client> {
-        crate::types::require_non_empty("account ID", self.account_id.as_str())?;
+        crate::types::require_path_segment("account ID", self.account_id.as_str())?;
         let base_url = parse_base_url(self.base_url.as_deref().unwrap_or(DEFAULT_BASE_URL))?;
         let mut http = reqwest::Client::builder().user_agent(USER_AGENT);
         if let Some(timeout) = self.timeout {
@@ -268,10 +269,12 @@ mod tests {
     }
 
     #[test]
-    fn empty_account_id_is_rejected() {
-        assert!(matches!(
-            Client::new("", "t").unwrap_err(),
-            Error::InvalidInput(_)
-        ));
+    fn unusable_account_ids_are_rejected() {
+        for id in ["", ".", "..", "a\nb"] {
+            assert!(
+                matches!(Client::new(id, "t"), Err(Error::InvalidInput(_))),
+                "{id:?}"
+            );
+        }
     }
 }

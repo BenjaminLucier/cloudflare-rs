@@ -256,6 +256,21 @@ async fn empty_id_is_rejected_without_a_request() {
 }
 
 #[tokio::test]
+async fn ids_the_url_path_would_lose_are_rejected_without_a_request() {
+    let (server, client) = setup().await;
+    for id in [".", "..", "a\tb", "a\nb", "a\r"] {
+        for err in [
+            client.images().delete(&id.into()).await.unwrap_err(),
+            client.variants().delete(&id.into()).await.unwrap_err(),
+            client.signing_keys().delete(&id.into()).await.unwrap_err(),
+        ] {
+            assert!(matches!(err, Error::InvalidInput(_)), "{id:?}: {err:?}");
+        }
+    }
+    assert!(server.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
 async fn blob_returns_raw_bytes() {
     let (server, client) = setup().await;
     mock("GET", "/v1/x/blob")
