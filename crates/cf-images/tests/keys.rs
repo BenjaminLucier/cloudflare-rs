@@ -78,3 +78,38 @@ async fn signing_key_error() {
         .unwrap_err();
     assert_eq!(err.status(), Some(400));
 }
+
+#[tokio::test]
+async fn unexpected_key_response_does_not_leak_key_values() {
+    let malformed = [
+        json!({"keys": [{"name": 5, "value": "secret-value"}]}),
+        json!({"keys": [{"name": "default", "value": ["secret-value"]}]}),
+        json!({"keys": "secret-value"}),
+    ];
+    for result in malformed {
+        let (server, client) = setup().await;
+        for (method, path) in [
+            ("GET", "/v1/keys"),
+            ("PUT", "/v1/keys/a"),
+            ("DELETE", "/v1/keys/a"),
+        ] {
+            mock(method, path)
+                .respond_with(success(result.clone()))
+                .mount(&server)
+                .await;
+        }
+        let keys = client.signing_keys();
+        for outcome in [
+            keys.list().await,
+            keys.create(&"a".into()).await,
+            keys.delete(&"a".into()).await,
+        ] {
+            let err = anyhow::Error::new(outcome.unwrap_err());
+            let shown = format!(
+                "{err:#} {err:?} {:?}",
+                err.downcast_ref::<cf_images::Error>()
+            );
+            assert!(!shown.contains("secret-value"), "{shown}");
+        }
+    }
+}
