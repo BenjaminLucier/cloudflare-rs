@@ -61,7 +61,7 @@ impl Delivery {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] if `zone` isn't a valid host or origin.
+    /// [`Error::InvalidInput`] if `zone` isn't a valid host or http(s) origin.
     ///
     /// ```
     /// use cf_images::{AccountHash, Delivery};
@@ -80,8 +80,10 @@ impl Delivery {
         };
         let mut base = Url::parse(&raw)
             .map_err(|e| Error::InvalidInput(format!("invalid zone {zone:?}: {e}")))?;
-        if base.cannot_be_a_base() || base.host_str().is_none() {
-            return Err(Error::InvalidInput(format!("invalid zone {zone:?}")));
+        if base.host_str().is_none() || !matches!(base.scheme(), "http" | "https") {
+            return Err(Error::InvalidInput(format!(
+                "zone must be a host name or an http(s) origin, got {zone:?}"
+            )));
         }
         base.set_path("/cdn-cgi/imagedelivery/");
         base.set_query(None);
@@ -319,6 +321,14 @@ mod tests {
             d.url(&"i".into(), &"v".into()).as_str(),
             "http://localhost:8080/cdn-cgi/imagedelivery/h/i/v"
         );
-        assert!(Delivery::custom_domain(AccountHash::new("h"), "").is_err());
+        for zone in ["", "ftp://example.com", "data://x", "file:///etc"] {
+            assert!(
+                matches!(
+                    Delivery::custom_domain(AccountHash::new("h"), zone),
+                    Err(Error::InvalidInput(_))
+                ),
+                "{zone:?}"
+            );
+        }
     }
 }
