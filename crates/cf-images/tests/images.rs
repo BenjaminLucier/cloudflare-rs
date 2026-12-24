@@ -484,3 +484,19 @@ async fn list_v1_uses_page_numbers() {
         .unwrap();
     assert_eq!(images.len(), 1);
 }
+
+#[tokio::test]
+async fn blob_failure_with_odd_errors_is_not_image_data() {
+    let (server, client) = setup().await;
+    for (id, errors) in [("a", json!(null)), ("b", json!([{"code": "x"}]))] {
+        mock("GET", &format!("/v1/{id}/blob"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(json!({"success": false, "errors": errors, "result": null})),
+            )
+            .mount(&server)
+            .await;
+        let err = client.images().blob(&id.into()).await.unwrap_err();
+        assert!(matches!(err, Error::Api { status: 200, .. }), "{err:?}");
+    }
+}
