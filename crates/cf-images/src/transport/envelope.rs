@@ -13,9 +13,6 @@ use crate::error::{ApiError, Error, Result};
 /// (`messages`, `result_info`, ...) is ignored.
 #[derive(Deserialize)]
 struct Envelope<T> {
-    success: Option<bool>,
-    #[serde(default)]
-    errors: Vec<ApiError>,
     result: Option<T>,
 }
 
@@ -23,7 +20,7 @@ struct Envelope<T> {
 #[derive(Deserialize)]
 struct ErrorEnvelope {
     success: Option<bool>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient_errors")]
     errors: Vec<ApiError>,
 }
 
@@ -39,14 +36,12 @@ pub(crate) fn parse<T: DeserializeOwned>(
     if !status.is_success() {
         return Err(api_error(status, headers, body));
     }
-    let envelope: Envelope<T> = serde_json::from_slice(body).map_err(|e| Error::decode(body, e))?;
-    if envelope.success == Some(false) {
-        return Err(Error::Api {
-            status: status.as_u16(),
-            errors: envelope.errors,
-            retry_after: retry_after(headers),
-        });
+    let outcome: ErrorEnvelope =
+        serde_json::from_slice(body).map_err(|e| Error::decode(body, e))?;
+    if let Some(err) = envelope_error(status, headers, outcome) {
+        return Err(err);
     }
+    let envelope: Envelope<T> = serde_json::from_slice(body).map_err(|e| Error::decode(body, e))?;
     match envelope.result {
         Some(result) => Ok(result),
         // A missing or `null` result is fine for types that accept `null`.
@@ -86,11 +81,32 @@ pub(crate) fn embedded_error(
     if !is_json {
         return None;
     }
-    let envelope = serde_json::from_slice::<ErrorEnvelope>(body).ok()?;
+    let envelope = serde_json::from_slice(body).ok()?;
+    envelope_error(status, headers, envelope)
+}
+
+/// The API error of an envelope that says `"success": false`.
+fn envelope_error(
+    status: StatusCode,
+    headers: &HeaderMap,
+    envelope: ErrorEnvelope,
+) -> Option<Error> {
     (envelope.success == Some(false)).then(|| Error::Api {
         status: status.as_u16(),
         errors: envelope.errors,
         retry_after: retry_after(headers),
+    })
+}
+
+/// Skips entries that aren't Cloudflare errors, and accepts any other shape (including `null`) as
+/// no errors, so an odd `errors` never hides that a request failed.
+fn lenient_errors<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Vec<ApiError>, D::Error> {
+    Ok(match serde_json::Value::deserialize(de)? {
+        serde_json::Value::Array(entries) => entries
+            .into_iter()
+            .filter_map(|entry| serde_json::from_value(entry).ok())
+            .collect(),
+        _ => Vec::new(),
     })
 }
 
@@ -151,6 +167,55 @@ mod tests {
         let err = parse::<IgnoredAny>(ok(), &HeaderMap::new(), body).unwrap_err();
         assert_eq!(err.status(), Some(200));
         assert_eq!(err.api_errors()[0].code(), 5400);
+    }
+
+    #[test]
+    fn success_false_is_an_api_error_whatever_the_result() {
+        #[derive(Debug, Deserialize)]
+        struct S {
+            #[expect(dead_code, reason = "only deserialized")]
+            a: u32,
+        }
+        for result in ["{}", "\"\"", "[]", "null"] {
+            let body = format!(
+                r#"{{"success":false,"errors":[{{"code":5400,"message":"bad"}}],"result":{result}}}"#
+            );
+            let err = parse::<S>(ok(), &HeaderMap::new(), body.as_bytes()).unwrap_err();
+            assert_eq!(err.status(), Some(200), "{result}: {err:?}");
+            assert_eq!(err.api_errors()[0].code(), 5400);
+        }
+    }
+
+    #[test]
+    fn odd_errors_never_hide_a_failure() {
+        let mut json = HeaderMap::new();
+        json.insert(
+            reqwest::header::CONTENT_TYPE,
+            "application/json".parse().unwrap(),
+        );
+        for (errors, known) in [
+            ("null", 0),
+            (r#""bad""#, 0),
+            (r#"[{"code":"x"},{"code":5400,"message":"bad"}]"#, 1),
+        ] {
+            let body = format!(r#"{{"success":false,"errors":{errors},"result":null}}"#);
+            let body = body.as_bytes();
+            for err in [
+                parse::<IgnoredAny>(ok(), &json, body).expect_err(errors),
+                embedded_error(ok(), &json, body).expect(errors),
+                api_error(StatusCode::BAD_REQUEST, &json, body),
+            ] {
+                assert!(matches!(err, Error::Api { .. }), "{errors}: {err:?}");
+                assert_eq!(err.api_errors().len(), known, "{errors}: {err:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn null_errors_are_accepted_on_success() {
+        let body = br#"{"success":true,"errors":null,"messages":null,"result":[1]}"#;
+        let result: Vec<u32> = parse(ok(), &HeaderMap::new(), body).unwrap();
+        assert_eq!(result, [1]);
     }
 
     #[test]
