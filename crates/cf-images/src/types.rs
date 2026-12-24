@@ -2,9 +2,9 @@
 //!
 //! These wrap plain strings so that, for example, an image ID can't be passed where a variant name
 //! is expected. They don't validate their contents: Cloudflare is the source of truth for what is a
-//! valid identifier. Identifiers that can't be sent in a URL path (empty, `.`, `..`, or containing a
-//! tab or line break) are rejected with [`Error::InvalidInput`](crate::Error::InvalidInput) when a
-//! request is sent.
+//! valid identifier. Identifiers that can't be sent in a URL path (empty, `.`, `..`, or containing
+//! a tab or line break) are rejected with [`Error::InvalidInput`](crate::Error::InvalidInput) when
+//! a request is sent.
 
 use std::fmt;
 
@@ -152,8 +152,8 @@ pub(crate) fn require_non_empty(kind: &str, value: &str) -> crate::Result<()> {
     }
 }
 
-/// Checks that `value` can be sent as one segment of a URL path. [`url`] drops `.` and `..` segments
-/// and strips tabs and newlines, so such an ID would silently address another resource.
+/// Checks that `value` can be sent as one segment of a URL path. [`reqwest::Url`] drops `.` and `..`
+/// segments and strips tabs and line breaks, so such an ID would silently address another resource.
 pub(crate) fn require_path_segment(kind: &str, value: &str) -> crate::Result<()> {
     require_non_empty(kind, value)?;
     if matches!(value, "." | "..") || value.contains(['\t', '\n', '\r']) {
