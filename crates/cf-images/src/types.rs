@@ -4,7 +4,7 @@
 //! is expected. They don't validate their contents: Cloudflare is the source of truth for what is a
 //! valid identifier. Identifiers that can't be sent in a URL path (empty, `.`, `..`, or containing
 //! a tab or line break) are rejected with [`Error::InvalidInput`](crate::Error::InvalidInput) when
-//! a request is sent.
+//! a request is sent or a delivery URL is built.
 
 use std::fmt;
 
@@ -165,7 +165,23 @@ pub(crate) fn require_non_empty(kind: &str, value: &str) -> crate::Result<()> {
 /// resource.
 pub(crate) fn require_path_segment(kind: &str, value: &str) -> crate::Result<()> {
     require_non_empty(kind, value)?;
-    if matches!(value, "." | "..") || value.contains(['\t', '\n', '\r']) {
+    require_intact_segments(kind, value, [value])
+}
+
+/// Like [`require_path_segment`], for a value sent as one segment per `/`-separated part. Empty
+/// parts are fine: [`reqwest::Url`] keeps them.
+pub(crate) fn require_path_segments(kind: &str, value: &str) -> crate::Result<()> {
+    require_non_empty(kind, value)?;
+    require_intact_segments(kind, value, value.split('/'))
+}
+
+fn require_intact_segments<'a>(
+    kind: &str,
+    value: &str,
+    segments: impl IntoIterator<Item = &'a str>,
+) -> crate::Result<()> {
+    let altered = |s: &str| matches!(s, "." | "..") || s.contains(['\t', '\n', '\r']);
+    if segments.into_iter().any(altered) {
         return Err(crate::Error::InvalidInput(format!(
             "{kind} can't be sent in a URL path: {value:?}"
         )));
