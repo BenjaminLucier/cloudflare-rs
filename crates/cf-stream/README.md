@@ -28,7 +28,7 @@ adds signed playback tokens and webhook verification.
 
 ```toml
 [dependencies]
-cf-stream = "0.1"
+cf-stream = "0.2"
 ```
 
 ```rust no_run
@@ -64,7 +64,7 @@ fn main() -> cf_stream::Result<()> {
         .sign()?;
 
     let delivery = Delivery::new(CustomerCode::new("m033z5x00ks6nunl"))?;
-    println!("{}", delivery.hls(&token));
+    println!("{}", delivery.hls(&token)?);
     Ok(())
 }
 ```

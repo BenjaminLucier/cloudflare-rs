@@ -32,8 +32,8 @@ fn main() -> anyhow::Result<()> {
     let delivery = Delivery::new(CustomerCode::new(
         std::env::var("CUSTOMER_CODE").context("CUSTOMER_CODE")?,
     ))?;
-    println!("HLS:    {}", delivery.hls(&token));
-    println!("iframe: {}", delivery.iframe(&token));
+    println!("HLS:    {}", delivery.hls(&token)?);
+    println!("iframe: {}", delivery.iframe(&token)?);
     println!(
         "MP4:    {}",
         delivery.download(&token, cf_stream::DownloadType::Default, None)?

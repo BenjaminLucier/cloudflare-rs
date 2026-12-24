@@ -706,9 +706,10 @@ impl<'a> LiveInputs<'a> {
     ///
     /// # Errors
     ///
-    /// An error for which [`is_not_found`](crate::Error::is_not_found) is `true` if the ID doesn't
-    /// exist, or [`is_unauthorized`](crate::Error::is_unauthorized) if a signed token is required;
-    /// otherwise as for any request.
+    /// [`Error::InvalidInput`](crate::Error::InvalidInput) if the ID or token can't be part of a
+    /// URL (see [`Delivery`]). An error for which [`is_not_found`](crate::Error::is_not_found) is
+    /// `true` if the ID doesn't exist, or [`is_unauthorized`](crate::Error::is_unauthorized) if a
+    /// signed token is required; otherwise as for any request.
     ///
     /// ```no_run
     /// # async fn run(client: cf_stream::Client) -> cf_stream::Result<()> {
@@ -725,15 +726,11 @@ impl<'a> LiveInputs<'a> {
     /// # Ok(()) }
     /// ```
     pub async fn lifecycle(&self, delivery: &Delivery, id: impl AsRef<str>) -> Result<Lifecycle> {
-        let id = id.as_ref();
-        crate::types::require_path_segment("live input or video ID", id)?;
+        let url = delivery.lifecycle(id)?;
         // API quirk (observed 2026-10-21): this endpoint isn't in the API reference. Unknown IDs
         // get a plain-text `404 not found`, which `public_json` turns into an `Error::Api` with
         // status 404; the response also has undocumented `status`, `chunked` and `unstable` fields.
-        self.client
-            .inner
-            .public_json(delivery.lifecycle(id), "/{id}/lifecycle")
-            .await
+        self.client.inner.public_json(url, "/{id}/lifecycle").await
     }
 }
 
