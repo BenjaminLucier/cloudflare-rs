@@ -188,11 +188,7 @@ async fn identifiers_cannot_change_the_path() {
             assert!(matches!(err, Error::InvalidInput(_)), "{id:?}: {err:?}");
         }
     }
-    let client = Client::builder("..", TOKEN)
-        .base_url(server.uri())
-        .build()
-        .unwrap();
-    let err = client.videos().storage_usage().send().await.unwrap_err();
+    let err = Client::new("..", TOKEN).unwrap_err();
     assert!(matches!(err, Error::InvalidInput(_)), "{err:?}");
     assert_no_requests(&server).await;
 }
