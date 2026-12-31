@@ -243,7 +243,10 @@ impl<'a> Images<'a> {
     /// let images = client.images().list_v1().page(2).per_page(50).send().await?;
     /// # Ok(()) }
     /// ```
-    #[deprecated(note = "Cloudflare deprecated the v1 list endpoint; use `list()` (v2)")]
+    #[deprecated(
+        since = "0.1.0",
+        note = "Cloudflare deprecated the v1 list endpoint; use `list()` (v2)"
+    )]
     pub fn list_v1(&self) -> ListImagesV1Request<'a> {
         ListImagesV1Request {
             client: self.client,
